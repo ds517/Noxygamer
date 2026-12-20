@@ -1,0 +1,70 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+import { demoCatalog } from "@/lib/data/demo";
+import type { Article, Catalog, Category, Game, PricePoint, Product, Quiz } from "@/lib/types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Offentlig lesetilgang (anon-nøkkel). Radnivåsikkerhet i databasen styrer hva som kan leses. */
+function client() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+const kr = (ore: number | null | undefined) => (ore == null ? 0 : Math.round(ore / 100));
+
+export async function supabaseCatalog(): Promise<Catalog> {
+  const db = client();
+  const today = new Date().toISOString().slice(0, 10);
+  const [cats, prods, games, arts, polls, quizzes] = await Promise.all([
+    db.from("categories").select("*").order("sort"),
+    db.from("product_list").select("*").eq("active", true),
+    db.from("games").select("*").order("release_date", { ascending: false }).limit(2000),
+    db.from("articles").select("*").eq("status", "published").lte("publish_at", new Date().toISOString()).order("publish_at", { ascending: false }).limit(200),
+    db.from("poll_results").select("*").eq("active", true),
+    db.from("quizzes").select("*").eq("active", true),
+  ]);
+  for (const r of [cats, prods, games, arts, polls, quizzes]) if (r.error) throw new Error("Supabase: " + r.error.message);
+
+  const fallback = demoCatalog();
+  const categories: Category[] = (cats.data ?? []).map((c: any) => ({ id: c.id, name: c.name, group: c.grp, icon: c.icon, desc: c.description, specs: c.specs }));
+  const products: Product[] = (prods.data ?? []).map((p: any) => ({
+    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url,
+    s: p.specs ?? {}, pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
+  })).filter((p: Product) => p.price > 0);
+  const allGames: Game[] = (games.data ?? []).map((g: any) => ({
+    id: g.id, slug: g.slug, name: g.name, dev: g.developer ?? "", pub: g.publisher ?? "", year: g.year ?? 0, plat: g.platforms ?? [], genres: g.genres ?? [],
+    mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
+    release: g.release_date,
+  }));
+  const articles: Article[] = (arts.data ?? []).map((a: any) => ({
+    id: a.id, slug: a.slug, cat: a.category, title: a.title, lead: a.lead, min: a.reading_min, date: String(a.publish_at).slice(0, 10), hue: a.hue ?? "navy",
+    rel: a.related_products ?? [], body: a.body ?? [], sources: !!(a.sources && a.sources.length),
+  }));
+  return {
+    categories: categories.length ? categories : fallback.categories,
+    products,
+    games: allGames.filter((g: any) => !g.release || g.release <= today),
+    upcoming: allGames.filter((g: any) => g.release && g.release > today).map((g: any) => ({ name: g.name, date: g.release, plat: g.plat })).sort((a, b) => a.date.localeCompare(b.date)),
+    upcomingSources: [["IGDB.com", "https://www.igdb.com"]],
+    articles,
+    polls: (polls.data ?? []).map((p: any) => ({ id: p.id, cat: p.category, q: p.question, o: p.options, v: p.votes, ends: p.ends_at })),
+    quizzes: quizzes.data?.length ? (quizzes.data.map((q: any) => ({ id: q.id, title: q.title, desc: q.description, kind: q.kind, ...q.definition })) as Quiz[]) : fallback.quizzes,
+    builderExtra: fallback.builderExtra,
+    setups: fallback.setups,
+    source: "supabase",
+  };
+}
+
+export async function supabasePriceHistory(productId: string): Promise<PricePoint[]> {
+  const { data, error } = await client().from("price_history").select("day,min_price_ore").eq("product_id", productId).order("day").limit(400);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => ({ date: r.day, price: kr(r.min_price_ore) }));
+}
+
+export async function supabaseOffers(productId: string) {
+  const { data, error } = await client().from("offers").select("price_ore,url,stock,updated_at,merchants(name)").eq("product_id", productId).order("price_ore");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((o: any) => ({ merchant: o.merchants?.name ?? "Butikk", price: kr(o.price_ore), url: o.url, stock: o.stock ?? "", updatedAt: o.updated_at }));
+}

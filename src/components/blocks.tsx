@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { CATICON } from "@/lib/art";
+import { kr, MON, pd, today } from "@/lib/calc";
+import type { Article, PricePoint, Product, Quiz } from "@/lib/types";
+import { Art, Ico } from "@/components/svg";
+
+export function Crumbs({ items }: { items: [string, string?][] }) {
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [["Hjem", "/"], ...items].map(([name, href], i) => ({ "@type": "ListItem", position: i + 1, name, ...(href ? { item: href } : {}) })),
+  };
+  return (
+    <nav className="crumbs" aria-label="Brødsmuler">
+      <Link href="/">Hjem</Link>
+      {items.map(([t, h]) => (
+        <span key={t}> › {h ? <Link href={h}>{t}</Link> : <span>{t}</span>}</span>
+      ))}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+    </nav>
+  );
+}
+
+export function ArticleArt({ a, products }: { a: Article; products: Product[] }) {
+  const rel = a.rel.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[];
+  if (!rel.length) return <div className="ad"><Ico n="cal" /></div>;
+  return (
+    <div className="ad">
+      {rel.slice(0, 2).map((p, i) => (
+        <span key={p.id} style={{ display: "contents" }}>
+          {i > 0 && <b>VS</b>}
+          <Art type={CATICON[p.cat]} seed={p.id} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const QICON: Record<string, string> = { konsoll: "console", headset: "headset", laptop: "laptop", gamer: "trophy", spill: "pad", oppsett: "monitor", kunnskap: "quiz" };
+export function QuizCard({ q }: { q: Quiz }) {
+  return (
+    <Link className="qc" href={`/tester/${q.id}`}>
+      <span className="qi"><Ico n={QICON[q.id] ?? "quiz"} /></span>
+      <h3>{q.title}</h3>
+      <p className="sm mute">{q.desc}</p>
+      <span className="more sm">Start <Ico n="arrow" /></span>
+    </Link>
+  );
+}
+export const PcbCard = () => (
+  <Link className="qc dark" href="/pc-bygger">
+    <span className="qi"><Ico n="wrench" /></span>
+    <h3>Bygg din ideelle gaming-PC</h3>
+    <p className="sm">Velg deler, sjekk kompatibilitet og strømbehov.</p>
+    <span className="more sm">Åpne <Ico n="arrow" /></span>
+  </Link>
+);
+
+/** Prisdiagram som HTML/SVG. Skalerer i bredden; tekst ligger utenfor SVG-en. */
+export function Chart({ pts, h = 170 }: { pts: PricePoint[]; h?: number }) {
+  if (pts.length < 2) return <div className="empty">Prishistorikken bygges opp etter hvert som prisene oppdateres.</div>;
+  const vals = pts.map((p) => p.price);
+  const mx = Math.max(...vals), mn = Math.min(...vals), pad = (mx - mn) * 0.15 || mx * 0.05, hi = mx + pad, lo = Math.max(0, mn - pad), W = 600;
+  const line = vals.map((v, i) => `${((i * W) / (vals.length - 1)).toFixed(1)},${(h - ((v - lo) / (hi - lo)) * (h - 20) - 10).toFixed(1)}`).join(" ");
+  const step = Math.ceil(pts.length / 7);
+  return (
+    <div className="chart">
+      <div className="ylab"><span>{kr(hi)}</span><span>{kr(lo)}</span></div>
+      <svg viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" aria-label="Prisutvikling" style={{ height: h }}>
+        <polygon points={`0,${h} ${line} ${W},${h}`} fill="var(--red)" opacity=".1" />
+        <polyline points={line} fill="none" stroke="var(--red)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="xlab">{pts.map((p, i) => <span key={p.date}>{i % step === 0 || i === pts.length - 1 ? MON[pd(p.date).getMonth()] : ""}</span>)}</div>
+    </div>
+  );
+}
+
+export function Spark({ pts }: { pts: PricePoint[] }) {
+  const vals = pts.map((p) => p.price);
+  if (vals.length < 2) return null;
+  const mx = Math.max(...vals), mn = Math.min(...vals), W = 100, H = 30;
+  const line = vals.map((v, i) => `${((i * W) / (vals.length - 1)).toFixed(1)},${(H - ((v - mn) / (mx - mn || 1)) * (H - 4) - 2).toFixed(1)}`).join(" ");
+  return <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="spark" aria-hidden="true"><polyline points={line} fill="none" stroke="var(--grnk)" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+export function DateBox({ date }: { date: string }) {
+  const d = pd(date);
+  return <div className="ud"><b>{d.getDate()}</b><span>{MON[d.getMonth()]}</span></div>;
+}
+
+export const isPast = (date: string) => pd(date) < today();

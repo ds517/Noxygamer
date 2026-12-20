@@ -1,0 +1,49 @@
+import "server-only";
+import { cache } from "react";
+import { demoCatalog } from "@/lib/data/demo";
+import { demoHistory, indexMap } from "@/lib/calc";
+import type { Catalog, Offer, PricePoint, Product } from "@/lib/types";
+
+/**
+ * Dataleverandør. Bytter mellom demo-data og Supabase uten at sidene endres.
+ * DATA_SOURCE=supabase + NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY slår på databasen.
+ */
+export const supabaseEnabled = () =>
+  process.env.DATA_SOURCE === "supabase" && !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+export const getCatalog = cache(async (): Promise<Catalog> => {
+  let c: Catalog;
+  if (!supabaseEnabled()) c = demoCatalog();
+  else {
+    const { supabaseCatalog } = await import("@/lib/data/supabase");
+    c = await supabaseCatalog();
+  }
+  const idx = indexMap(c.products, c.categories);
+  for (const p of c.products) p.idx = idx[p.id] ?? 0;
+  return c;
+});
+
+
+export async function getProductBySlug(slug: string) {
+  const c = await getCatalog();
+  return c.products.find((p) => p.slug === slug) ?? null;
+}
+
+export async function getPriceHistory(p: Product): Promise<PricePoint[]> {
+  if (p.demo || !supabaseEnabled()) return demoHistory(p);
+  const { supabasePriceHistory } = await import("@/lib/data/supabase");
+  return supabasePriceHistory(p.id);
+}
+
+export async function getOffers(p: Product): Promise<Offer[]> {
+  if (p.demo || !supabaseEnabled()) {
+    const r = (f: number) => Math.round((p.price * f) / 10) * 10;
+    return [
+      { merchant: "Butikk A", price: p.price, url: null, stock: "På lager", updatedAt: null },
+      { merchant: "Butikk B", price: r(1.03), url: null, stock: "På lager", updatedAt: null },
+      { merchant: "Butikk C", price: r(1.06), url: null, stock: "2–5 dager", updatedAt: null },
+    ];
+  }
+  const { supabaseOffers } = await import("@/lib/data/supabase");
+  return supabaseOffers(p.id);
+}
