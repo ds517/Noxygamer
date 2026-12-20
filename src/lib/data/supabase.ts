@@ -82,7 +82,7 @@ export async function supabaseProductExtra(id: string) {
   let sheet: { features?: [string, [string, string][]][]; highlights?: string[]; description?: string | null } = {};
   if (data.icecat_id) {
     try {
-      const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/bilder/icecat/${data.icecat_id}.json`;
+      const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/data/icecat/${data.icecat_id}.json`;
       const r = await fetch(url, { next: { revalidate: 86400 } });
       if (r.ok) sheet = await r.json();
     } catch {}

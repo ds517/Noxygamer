@@ -184,9 +184,19 @@ function mapSpecs(cat: string, s: Sheet): Record<string, unknown> {
 }
 
 /** Lagrer hele databladet (spesifikasjoner, punktliste, beskrivelse) som JSON i Storage; produktsiden leser det derfra. */
+let bucketReady = false;
+/** Offentlig bøtte «data» for JSON (bildebøtta godtar bare bilder). Lages automatisk første gang. */
+export async function ensureDataBucket(db: SupabaseClient) {
+  if (bucketReady) return;
+  const { error } = await db.storage.createBucket("data", { public: true });
+  if (error && !/already exists|duplicate/i.test(error.message)) throw new Error("Storage: " + error.message);
+  bucketReady = true;
+}
+
 async function storeSheet(db: SupabaseClient, s: Sheet) {
+  await ensureDataBucket(db);
   const body = JSON.stringify({ features: s.features, highlights: s.highlights, description: s.description });
-  const { error } = await db.storage.from("bilder").upload(`icecat/${s.icecatId}.json`, new Blob([body], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "86400" });
+  const { error } = await db.storage.from("data").upload(`icecat/${s.icecatId}.json`, new Blob([body], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "86400" });
   if (error) throw new Error("Storage: " + error.message);
 }
 

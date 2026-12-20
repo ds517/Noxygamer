@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { gzLines } from "@/lib/sync/icecat-files";
-import { fetchSheet, upsertFromSheet } from "@/lib/sync/icecat";
+import { ensureDataBucket, fetchSheet, upsertFromSheet } from "@/lib/sync/icecat";
 
 /**
  * Bygger en importkø av ekte gamingprodukter fra Open Icecat-indeksen (produkter i det norske markedet),
@@ -81,11 +81,12 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
 }
 
 async function saveQueue(db: SupabaseClient, q: Item[]) {
-  const { error } = await db.storage.from("bilder").upload(QUEUE, new Blob([JSON.stringify(q)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "0" });
+  await ensureDataBucket(db);
+  const { error } = await db.storage.from("data").upload(QUEUE, new Blob([JSON.stringify(q)], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "0" });
   if (error) throw new Error("Storage: " + error.message);
 }
 async function loadQueue(db: SupabaseClient): Promise<Item[]> {
-  const { data } = await db.storage.from("bilder").download(QUEUE);
+  const { data } = await db.storage.from("data").download(QUEUE);
   if (!data) return [];
   try { return JSON.parse(await data.text()); } catch { return []; }
 }
