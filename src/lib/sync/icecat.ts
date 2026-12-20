@@ -33,9 +33,29 @@ export type Sheet = {
   description: string | null;
   features: [string, [string, string][]][];
   featureIds: Record<string, string>; // Icecat feature-ID -> råverdi (for nøkkeltall)
+  featureNames: Record<string, string>;
+  lang: string;
   gaming: boolean;
   family: string | null;
 };
+
+// Engelske gruppe- og egenskapsnavn som ofte forekommer -> norsk (når databladet bare finnes på engelsk).
+const NB: Record<string, string> = {
+  Performance: "Ytelse", "Ports & interfaces": "Porter og grensesnitt", "Weight & dimensions": "Vekt og mål", "Packaging content": "Innhold i esken", Design: "Design", Power: "Strøm",
+  Features: "Egenskaper", Display: "Skjerm", Processor: "Prosessor", Memory: "Minne", Storage: "Lagring", Graphics: "Grafikk", Microphone: "Mikrofon", Headphones: "Hodetelefoner",
+  Battery: "Batteri", "Operational conditions": "Driftsforhold", Software: "Programvare", Network: "Nettverk", Ergonomics: "Ergonomi", Keyboard: "Tastatur", "Other features": "Andre egenskaper",
+  "Technical details": "Tekniske detaljer", Camera: "Kamera", Audio: "Lyd", Connectivity: "Tilkobling", Security: "Sikkerhet", Mouse: "Mus", Lighting: "Belysning", Controls: "Kontroller",
+  Weight: "Vekt", Width: "Bredde", Depth: "Dybde", Height: "Høyde", "Product colour": "Farge", "Product type": "Produkttype", "Connectivity technology": "Tilkobling", "Cable length": "Kabellengde",
+  "Compatible products": "Kompatibel med", "Recommended usage": "Anbefalt bruk", "Wearing style": "Bæremåte", "Headset type": "Headset-type", "Detachable cable": "Avtakbar kabel",
+  "Headphone frequency": "Frekvensområde", Impedance: "Impedans", "Driver unit": "Elementstørrelse", "Microphone type": "Mikrofontype", "Device interface": "Grensesnitt",
+  "Movement resolution": "Oppløsning (DPI)", "Buttons quantity": "Antall knapper", "Form factor": "Formfaktor", "Battery life": "Batteritid", "Refresh rate": "Oppdateringsfrekvens",
+  "Display diagonal": "Skjermstørrelse", "Display resolution": "Oppløsning", "Response time": "Responstid", "Panel type": "Paneltype", "Processor family": "Prosessorfamilie",
+  "Processor model": "Prosessormodell", "Internal memory": "Minne", "Internal memory type": "Minnetype", "Total storage capacity": "Total lagringskapasitet", "Operating system installed": "Operativsystem",
+  "Discrete graphics card model": "Skjermkort", "Graphics processor": "Grafikkprosessor", "Discrete graphics card memory": "Skjermkortminne", "Interface type": "Grensesnitt", "Backlight colour": "Bakgrunnsbelysning",
+};
+const tr = (s: string) => NB[s] ?? s;
+const SKIP_GROUP = /logistics|packaging data|sustainability|certificat/i;
+const SKIP_FEATURE = /^quantity$|harmonized system|country of origin|^description$|quick start guide/i;
 
 const UPPER_KEEP: Record<string, string> = { GEFORCE: "GeForce", RADEON: "Radeon", NVIDIA: "NVIDIA", AMD: "AMD", INTEL: "Intel" };
 /** «GEFORCE RTX 5080 16G VENTUS 3X OC» -> «GeForce RTX 5080 16G Ventus 3X OC». Navn med små bokstaver røres ikke. */
@@ -69,8 +89,10 @@ function productName(gi: any, brand: string): string {
   return niceCase(n);
 }
 
-export async function fetchSheet(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null; icecatId?: number | null }, lang = "NO"): Promise<Sheet | null> {
-  const base = `https://live.icecat.biz/api?lang=${lang}&shopname=${encodeURIComponent(shop)}&content=GeneralInfo,Image,Gallery,FeaturesGroups`;
+/** Henter norsk datablad når det finnes, ellers engelsk (mange produkter har ikke norsk utgave ennå). */
+export async function fetchSheet(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null; icecatId?: number | null }, lang?: string): Promise<Sheet | null> {
+  if (!lang) return (await fetchSheet(shop, q, "NO")) ?? (await fetchSheet(shop, q, "EN"));
+  const base = `https://live.icecat.biz/api?lang=${lang}&shopname=${encodeURIComponent(shop)}&content=GeneralInfo,Image,Gallery,FeatureGroups`;
   const urls: string[] = [];
   if (q.icecatId) urls.push(`${base}&icecat_id=${q.icecatId}`);
   if (q.ean) urls.push(`${base}&GTIN=${encodeURIComponent(q.ean)}`);
@@ -92,15 +114,17 @@ export async function fetchSheet(shop: string, q: { ean?: string | null; brand?:
       .slice(0, 10) as string[];
     const features: Sheet["features"] = [];
     const featureIds: Record<string, string> = {};
+    const featureNames: Record<string, string> = {};
     for (const grp of (d.FeaturesGroups ?? []) as any[]) {
+      const gname = String(grp.FeatureGroup?.Name?.Value ?? "Annet");
       const rows: [string, string][] = [];
       for (const f of grp.Features ?? []) {
         const name = f.Feature?.Name?.Value, val = f.PresentationValue ?? f.Value;
-        if (f.Feature?.ID) featureIds[f.Feature.ID] = String(f.RawValue ?? f.Value ?? "");
-        if (!name || val === undefined || val === "") continue;
-        rows.push([name, val === "Y" ? "Ja" : val === "N" ? "Nei" : String(val)]);
+        if (f.Feature?.ID) { featureIds[f.Feature.ID] = String(f.RawValue ?? f.Value ?? ""); featureNames[f.Feature.ID] = name; }
+        if (!name || val === undefined || val === "" || SKIP_FEATURE.test(name)) continue;
+        rows.push([tr(name), val === "Y" || val === "Yes" ? "Ja" : val === "N" || val === "No" ? "Nei" : String(val)]);
       }
-      if (rows.length) features.push([grp.FeatureGroup?.Name?.Value ?? "Annet", rows]);
+      if (rows.length && !SKIP_GROUP.test(gname)) features.push([tr(gname), rows]);
     }
     const short = String(gi.SummaryDescription?.ShortSummaryDescription ?? "");
     const subParts = short.split(",").map((x) => x.trim()).slice(1, 4).filter((x) => x.length < 28);
@@ -124,6 +148,8 @@ export async function fetchSheet(shop: string, q: { ean?: string | null; brand?:
       featureIds,
       gaming: GAMING.test(text),
       family,
+      featureNames,
+      lang,
     };
   }
   return null;

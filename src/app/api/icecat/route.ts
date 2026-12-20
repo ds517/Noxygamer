@@ -35,11 +35,10 @@ export async function GET(req: Request) {
     if (what === "sample") {
       const out = [];
       for (const ean of (u.searchParams.get("e") ?? "").split(",").filter(Boolean)) {
-        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { ean }, u.searchParams.get("lang") ?? "EN");
+        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { ean }, u.searchParams.get("lang") ?? undefined);
         if (!sh) { out.push({ ean, found: false }); continue; }
-        const names: Record<string, string> = {};
-        // Feature-ID -> navn (fra EN-databladet) for å bygge spesifikasjonskart.
-        out.push({ ean, cat: sh.catId, brand: sh.brand, name: sh.name, sub: sh.sub, gaming: sh.gaming, img: sh.image, gallery: sh.gallery.length, hl: sh.highlights.slice(0, 3), ids: sh.featureIds, groups: sh.features.map(([g, r]) => [g, r.map(([n, v]) => `${n}=${v}`).join(" | ")]), names });
+        // Feature-ID -> navn=verdi, for å bygge spesifikasjonskart.
+        out.push({ ean, cat: sh.catId, lang: sh.lang, brand: sh.brand, name: sh.name, sub: sh.sub, gaming: sh.gaming, gallery: sh.gallery.length, f: Object.fromEntries(Object.entries(sh.featureIds).map(([id, v]) => [id, `${sh.featureNames[id]}=${v}`.slice(0, 60)])) });
       }
       return Response.json(out);
     }
