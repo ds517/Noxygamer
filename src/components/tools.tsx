@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CATICON } from "@/lib/art";
-import { chg, dealP, fmtSpec, kr, MON, today } from "@/lib/calc";
+import { chg, dealP, fmtSpec, kr, MON, pkr, today } from "@/lib/calc";
 import type { BuilderExtra, BuilderPart, Category, Game, Product, Quiz, Upcoming } from "@/lib/types";
 import { CompareButton, FavButton, GameCard, ProductCard, ShareButton, useCompare } from "@/components/cards";
 import { DEF, useStore, type State } from "@/components/store";
@@ -13,14 +13,20 @@ import { UpRow } from "@/components/widgets";
 /* ---------------- Kategori ---------------- */
 export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[] }) {
   const brands = useMemo(() => [...new Set(items.map((p) => p.brand))].sort(), [items]);
-  const prices = items.map((p) => p.price);
-  const lo = Math.min(...prices), hi = Math.max(...prices);
-  const [f, setF] = useState({ q: "", brands: [] as string[], max: hi, sort: "idx" });
+  const prices = items.map((p) => p.price).filter((x) => x > 0);
+  const hasPrices = prices.length > 1;
+  const lo = hasPrices ? Math.min(...prices) : 0, hi = hasPrices ? Math.max(...prices) : 0;
+  const hasIdx = items.some((p) => p.idx > 0);
+  const [f, setF] = useState({ q: "", brands: [] as string[], max: hi, sort: hasIdx ? "idx" : "new" });
+  const [shown, setShown] = useState(48);
   const q = f.q.toLowerCase();
+  const P = (x: number) => (x > 0 ? x : Infinity); // produkter uten pris sorteres sist
   const list = items
-    .filter((p) => p.price <= f.max && (!f.brands.length || f.brands.includes(p.brand)) && (!q || `${p.name} ${p.brand}`.toLowerCase().includes(q)))
-    .sort(({ idx: ia, price: pa, name: na }, { idx: ib, price: pb, name: nb }) =>
-      f.sort === "lo" ? pa - pb : f.sort === "hi" ? pb - pa : f.sort === "val" ? ib / pb - ia / pa : f.sort === "az" ? na.localeCompare(nb, "nb") : ib - ia);
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => (!hasPrices || p.price === 0 || p.price <= f.max) && (!f.brands.length || f.brands.includes(p.brand)) && (!q || `${p.name} ${p.brand} ${p.sub ?? ""}`.toLowerCase().includes(q)))
+    .sort(({ p: a, i: ai }, { p: b, i: bi }) =>
+      f.sort === "lo" ? P(a.price) - P(b.price) : f.sort === "hi" ? (b.price || -1) - (a.price || -1) : f.sort === "val" ? (b.price ? b.idx / b.price : -1) - (a.price ? a.idx / a.price : -1) : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "new" ? ai - bi : b.idx - a.idx)
+    .map(({ p }) => p);
   return (
     <div className="klayout">
       <aside className="panel kf">
@@ -31,19 +37,22 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
             <label className="chk" key={b}><input type="checkbox" checked={f.brands.includes(b)} onChange={(e) => setF({ ...f, brands: e.target.checked ? [...f.brands, b] : f.brands.filter((x) => x !== b) })} /> {b}</label>
           ))}
         </div>
-        <label className="field" style={{ marginTop: 14 }}>Maks pris: <span>{kr(f.max)}</span>
-          <input type="range" id="kmax" min={lo} max={hi} step={100} value={f.max} onChange={(e) => setF({ ...f, max: +e.target.value })} style={{ accentColor: "var(--red)" }} />
-        </label>
+        {hasPrices && (
+          <label className="field" style={{ marginTop: 14 }}>Maks pris: <span>{kr(f.max)}</span>
+            <input type="range" id="kmax" min={lo} max={hi} step={100} value={f.max} onChange={(e) => setF({ ...f, max: +e.target.value })} style={{ accentColor: "var(--red)" }} />
+          </label>
+        )}
         <label className="field" style={{ marginTop: 14 }}>Sorter
           <select id="ksort" value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })}>
-            <option value="idx">Høyest indeks</option><option value="lo">Pris lav–høy</option><option value="hi">Pris høy–lav</option><option value="val">Mest for pengene</option><option value="az">Navn A–Å</option>
+            {hasIdx && <option value="idx">Høyest indeks</option>}<option value="new">Nyeste først</option>{hasPrices && <><option value="lo">Pris lav–høy</option><option value="hi">Pris høy–lav</option></>}{hasPrices && hasIdx && <option value="val">Mest for pengene</option>}<option value="az">Navn A–Å</option>
           </select>
         </label>
-        <button className="btn ghost sm2" style={{ marginTop: 14, width: "100%" }} onClick={() => setF({ q: "", brands: [], max: hi, sort: "idx" })}>Nullstill filtre</button>
+        <button className="btn ghost sm2" style={{ marginTop: 14, width: "100%" }} onClick={() => setF({ q: "", brands: [], max: hi, sort: hasIdx ? "idx" : "new" })}>Nullstill filtre</button>
       </aside>
       <div>
         <div className="sm mute" style={{ marginBottom: 10 }}>{list.length} av {items.length} produkter</div>
-        <div className="grid g4">{list.length ? list.map((p) => <ProductCard key={p.id} p={p} catName={cat.name} />) : <div className="empty" style={{ gridColumn: "1/-1" }}>Ingen produkter passer filtrene.</div>}</div>
+        <div className="grid g4">{list.length ? list.slice(0, shown).map((p) => <ProductCard key={p.id} p={p} catName={cat.name} />) : <div className="empty" style={{ gridColumn: "1/-1" }}>Ingen produkter passer filtrene.</div>}</div>
+        {list.length > shown && <div style={{ textAlign: "center", marginTop: 18 }}><button className="btn ghost" onClick={() => setShown(shown + 48)}>Vis flere ({list.length - shown} til)</button></div>}
       </div>
     </div>
   );
@@ -103,16 +112,17 @@ export function CompareTool({ cats, products, demo }: { cats: Category[]; produc
   const items = s.cmp.ids.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[];
   const pool = products.filter((p) => p.cat === c.id);
   const n = items.length;
-  const val = items.map((p) => p.idx / (p.price / 1000));
+  const val = items.map((p) => (p.price > 0 && p.idx > 0 ? p.idx / (p.price / 1000) : 0));
+  const anyPrice = items.some((p) => p.price > 0), anyIdx = items.some((p) => p.idx > 0);
   const best = (vals: number[], dir: number) => {
     if (n < 2 || vals.every((v) => v === vals[0])) return -1;
     return vals.indexOf(dir === 1 ? Math.max(...vals) : Math.min(...vals));
   };
   const rows: [string, string[], number, boolean][] = [
-    ["Pris", items.map((p) => kr(p.price)), best(items.map((p) => p.price), -1), false],
-    ["Noxygamer-indeks", items.map((p) => p.idx.toFixed(1)), best(items.map((p) => p.idx), 1), false],
-    ["Prisverdi", val.map((v) => v.toFixed(2) + " per 1000 kr"), best(val, 1), false],
+    ["Pris", items.map((p) => pkr(p.price)), anyPrice && items.every((p) => p.price > 0) ? best(items.map((p) => p.price), -1) : -1, false],
   ];
+  if (anyIdx) rows.push(["Noxygamer-indeks", items.map((p) => (p.idx > 0 ? p.idx.toFixed(1) : "–")), best(items.map((p) => p.idx), 1), false]);
+  if (anyPrice && anyIdx) rows.push(["Prisverdi", val.map((v) => (v ? v.toFixed(2) + " per 1000 kr" : "–")), best(val, 1), false]);
   for (const [k, l, u, d] of c.specs) {
     const vs = items.map((p) => p.s[k]);
     const same = vs.every((v) => v === vs[0]);
@@ -365,6 +375,7 @@ export function AlertButton({ p, small }: { p: Product; small?: boolean }) {
     modal(
       <AlertForm p={p} cur={cur} onSave={(v) => { update((x) => { x.alerts[p.id] = v; return x; }); modal(null); toast("Prisvarsel lagret"); }} onRemove={() => { update((x) => { delete x.alerts[p.id]; return x; }); modal(null); }} />,
     );
+  if (!(p.price > 0)) return null;
   return <button className={"btn navy" + (small ? " sm2" : "")} onClick={open}><Ico n="bell" />{cur && !small ? "Prisvarsel: " + kr(cur) : small ? "Prisvarsel" : "Sett prisvarsel"}</button>;
 }
 function AlertForm({ p, cur, onSave, onRemove }: { p: Product; cur?: number; onSave: (v: number) => void; onRemove: () => void }) {

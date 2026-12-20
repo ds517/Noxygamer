@@ -24,7 +24,7 @@ export default async function Page() {
           return (
             <Link className="catcard" key={k.id} href={`/produkter/${k.id}`}>
               <span className="cai"><Art type={CATICON[k.id]} seed={n[0]?.id ?? 0} /></span>
-              <div><h2 style={{ fontSize: 18 }}>{k.name}</h2><p className="sm mute">{k.desc}</p><span className="sm"><b>{n.length}</b> produkter{n.length ? ` · fra ${kr(Math.min(...n.map((p) => p.price)))}` : ""}</span></div>
+              <div><h2 style={{ fontSize: 18 }}>{k.name}</h2><p className="sm mute">{k.desc}</p><span className="sm"><b>{n.length}</b> produkter{n.some((p) => p.price > 0) ? ` · fra ${kr(Math.min(...n.filter((p) => p.price > 0).map((p) => p.price)))}` : ""}</span></div>
             </Link>
           );
         })}

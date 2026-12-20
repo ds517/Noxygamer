@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { categoryNames, icecatAuth } from "@/lib/sync/icecat-files";
 import { fetchSheet, importList } from "@/lib/sync/icecat";
 import { serviceClient } from "@/lib/sync/run";
+import { processQueue, scanIndex } from "@/lib/sync/icecat-queue";
 import { revalidatePath } from "next/cache";
 
 export const maxDuration = 300;
@@ -41,6 +42,14 @@ export async function GET(req: Request) {
         out.push({ ean, cat: sh.catId, brand: sh.brand, name: sh.name, sub: sh.sub, gaming: sh.gaming, img: sh.image, gallery: sh.gallery.length, hl: sh.highlights.slice(0, 3), ids: sh.featureIds, groups: sh.features.map(([g, r]) => [g, r.map(([n, v]) => `${n}=${v}`).join(" | ")]), names });
       }
       return Response.json(out);
+    }
+    if (what === "scan") {
+      return Response.json(await scanIndex(serviceClient(), { file: u.searchParams.get("file") ?? undefined, country: u.searchParams.get("c") ?? undefined, since: u.searchParams.get("since") ?? undefined }));
+    }
+    if (what === "queue") {
+      const r = await processQueue(serviceClient(), Number(u.searchParams.get("ms") ?? 200000));
+      revalidatePath("/", "layout");
+      return Response.json(r);
     }
     if (what === "import") {
       const items = (u.searchParams.get("e") ?? "").split(",").filter(Boolean).map((x) => { const [ean, cat] = x.split(":"); return { ean, cat: cat || undefined }; });

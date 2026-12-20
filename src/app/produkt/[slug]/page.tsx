@@ -34,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const [hist, offers, extra] = await Promise.all([getPriceHistory(p), getOffers(p), getProductExtra(p)]);
   const priced = p.price > 0;
   const sim = c.products
-    .filter((x) => x.cat === p.cat && x.id !== p.id)
+    .filter((x) => x.cat === p.cat && x.id !== p.id && x.demo === p.demo)
     .sort((a, b) => (priced ? Math.abs(a.price - p.price) - Math.abs(b.price - p.price) : (a.brand === p.brand ? 0 : 1) - (b.brand === p.brand ? 0 : 1)))
     .slice(0, 4);
   const rel = c.articles.filter((a) => a.rel.includes(p.id));

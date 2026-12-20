@@ -11,6 +11,14 @@ import { HeroCarousel, PollBox, PopularProducts, SetupCard, UpRow } from "@/comp
 export const revalidate = 3600;
 
 const find = (c: Catalog, name: string) => c.products.find((p) => p.name === name);
+/** Et utvalg på tvers av kategorier (én fra hver kategori om gangen), helst med bilde. */
+function showcase(ps: Product[], n: number, skip = 0) {
+  const by = new Map<string, Product[]>();
+  for (const p of [...ps].sort((a, b) => Number(!!b.image) - Number(!!a.image) || b.idx - a.idx)) by.set(p.cat, [...(by.get(p.cat) ?? []), p]);
+  const out: Product[] = [];
+  for (let i = skip; out.length < n && [...by.values()].some((l) => l[i]); i++) for (const l of by.values()) if (l[i] && out.length < n) out.push(l[i]);
+  return out;
+}
 const cmpHref = (...ps: (Product | undefined)[]) => (ps.every(Boolean) ? `/sammenlign?p=${ps.map((p) => p!.slug).join(",")}` : "/sammenlign");
 
 function heroBg(a: [string, number], b: [string, number]) {
@@ -34,7 +42,8 @@ export default async function Home() {
   ] as const;
 
   const curated = ["p12", "p52", "p35", "p31", "p13", "p42", "p56", "p18", "p2", "p38", "p48", "p58"].map((id) => c.products.find((p) => p.id === id)).filter(Boolean) as Product[];
-  const popular = curated.length >= 8 ? curated : [...c.products].sort((a, b) => b.idx - a.idx).slice(0, 12);
+  const popular = curated.length >= 8 ? curated : showcase(c.products, 16);
+  const fresh = demo ? [] : showcase(c.products.filter((p) => p.image), 6, 3);
   const up = c.upcoming.filter((u) => daysUntil(u.date) >= 0 && exactDate(u.date)).slice(0, 4);
   const deals = c.products.filter(dealP).sort((a, b) => chg(a) - chg(b)).slice(0, 4);
   const latest = a5 ?? c.articles[0];
@@ -116,17 +125,35 @@ export default async function Home() {
           <div className="deals">
             {deals.length ? deals.map((p) => (
               <Link className="deal" key={p.id} href={`/produkt/${p.slug}`}>
-                <span className="dth" dangerouslySetInnerHTML={{ __html: art(CATICON[p.cat], p.id) }} />
+                {p.image ? <span className="dth"><img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" /></span> : <span className="dth" dangerouslySetInnerHTML={{ __html: art(CATICON[p.cat], p.id) }} />}
                 <div><h4>{p.name}</h4><div className="sm mute"><s>{kr(p.prev ?? p.price)}</s></div></div>
                 {p.demo ? <Spark pts={demoHistory(p)} /> : <span />}
                 <div className="dp"><b>{kr(p.price)}</b><span className="pchg">{chg(p)} %</span></div>
               </Link>
-            )) : <div className="empty">Ingen prisfall akkurat nå.</div>}
+            )) : <div className="empty">{demo ? "Ingen prisfall akkurat nå." : "Tilbud vises her så snart butikkenes priser er koblet på. Vi viser bare ekte prisfall."}</div>}
           </div>
         </div>
         <div className="panel">
-          <div className="ph"><h2><Ico n="users" />Oppsett-inspirasjon</h2><Link className="more" href="/community">Se flere <Ico n="arrow" /></Link></div>
-          <div className="setups">{c.setups.slice(0, 3).map((s) => <SetupCard key={s.id} s={s} products={c.products} />)}</div>
+          {demo ? (
+            <>
+              <div className="ph"><h2><Ico n="users" />Oppsett-inspirasjon</h2><Link className="more" href="/community">Se flere <Ico n="arrow" /></Link></div>
+              <div className="setups">{c.setups.slice(0, 3).map((s) => <SetupCard key={s.id} s={s} products={c.products} />)}</div>
+            </>
+          ) : (
+            <>
+              <div className="ph"><h2><Ico n="flame" />Nytt i katalogen</h2><Link className="more" href="/produkter">Alle produkter <Ico n="arrow" /></Link></div>
+              <div className="deals">
+                {fresh.map((p) => (
+                  <Link className="deal" key={p.id} href={`/produkt/${p.slug}`}>
+                    <span className="dth">{p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</span>
+                    <div><h4>{p.brand} {p.name}</h4><div className="sm mute">{catNames[p.cat]}{p.sub ? ` · ${p.sub}` : ""}</div></div>
+                    <span />
+                    <div className="dp"><b className="sm mute">Pris kommer</b></div>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </div>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { serviceClient } from "@/lib/sync/run";
-import { createFromFeed, runIcecat, saveProduct } from "../actions";
+import { createFromFeed, runIcecat, runIcecatQueue, runIcecatScan, saveProduct } from "../actions";
+
+export const maxDuration = 300;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type SP = Promise<{ q?: string; feil?: string; lagret?: string; melding?: string; uten?: string }>;
@@ -21,7 +23,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <div className="khead">
         <h1 className="ptitle">Produkter</h1>
-        <form action={runIcecat}><button className="btn ghost" type="submit">Hent bilder fra Icecat nå</button></form>
+        <div className="ainline">
+          <form action={runIcecatScan}><button className="btn ghost sm2" type="submit">Skann Icecat-katalogen</button></form>
+          <form action={runIcecatQueue}><button className="btn sm2" type="submit">Importer neste produkter</button></form>
+          <form action={runIcecat}><button className="btn ghost sm2" type="submit">Hent bilder til feed-produkter</button></form>
+        </div>
       </div>
       {melding && <div className="notice">{melding}</div>}
       {feil && <div className="notice">{feil}</div>}

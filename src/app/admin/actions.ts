@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, supabaseServer } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
 import { enrichFromIcecat } from "@/lib/sync/icecat";
+import { processQueue, scanIndex } from "@/lib/sync/icecat-queue";
 import { serviceClient, syncFeeds, syncIgdb } from "@/lib/sync/run";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -165,6 +166,30 @@ export async function runIcecat() {
   try {
     const r = await enrichFromIcecat(serviceClient(), 60);
     msg = "skipped" in r && r.skipped ? `Icecat: ${r.skipped}` : `Icecat: sjekket ${r.checked} produkter, fant bilder/data for ${r.found}.`;
+  } catch (e) {
+    msg = "Feil: " + (e as Error).message;
+  }
+  refresh();
+  redirect(`/admin/produkter?melding=${encodeURIComponent(msg)}`);
+}
+
+export async function runIcecatScan() {
+  await requireAdmin();
+  let msg: string;
+  try {
+    const r = await scanIndex(serviceClient());
+    msg = `Icecat-katalogen er skannet: ${r.queued} nye gamingprodukter i kø (${Object.entries(r.perCat).map(([k, v]) => `${k} ${v}`).join(", ")}). Trykk «Importer neste» for å hente dem.`;
+  } catch (e) {
+    msg = "Feil: " + (e as Error).message;
+  }
+  redirect(`/admin/produkter?melding=${encodeURIComponent(msg)}`);
+}
+export async function runIcecatQueue() {
+  await requireAdmin();
+  let msg: string;
+  try {
+    const r = await processQueue(serviceClient(), 220_000);
+    msg = `Importert: ${r.created} nye, ${r.updated} oppdatert, ${r.skipped + r.notFound} hoppet over. ${r.left} igjen i køen.`;
   } catch (e) {
     msg = "Feil: " + (e as Error).message;
   }

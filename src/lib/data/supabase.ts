@@ -19,7 +19,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
   const today = new Date().toISOString().slice(0, 10);
   const [cats, prods, games, arts, polls, quizzes] = await Promise.all([
     db.from("categories").select("*").order("sort"),
-    db.from("product_list").select("id,slug,name,brand,category_id,image_url,image_source,specs,pros,cons,min_price_ore,prev_price_ore").eq("active", true).order("created_at", { ascending: false }).limit(5000),
+    db.from("product_list").select(PRODUCT_COLS).eq("active", true).order("created_at", { ascending: false }).limit(5000),
     db.from("games").select("*").order("release_date", { ascending: false }).limit(2000),
     db.from("articles").select("*").eq("status", "published").lte("publish_at", new Date().toISOString()).order("publish_at", { ascending: false }).limit(200),
     db.from("poll_results").select("*").eq("active", true),
@@ -29,10 +29,8 @@ export async function supabaseCatalog(): Promise<Catalog> {
 
   const fallback = demoCatalog();
   const categories: Category[] = (cats.data ?? []).map((c: any) => ({ id: c.id, name: c.name, group: c.grp, icon: c.icon, desc: c.description, specs: c.specs }));
-  const products: Product[] = (prods.data ?? []).map((p: any) => ({
-    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, imageSource: p.image_source ?? null,
-    s: Object.fromEntries(Object.entries(p.specs ?? {}).filter(([k]) => !k.startsWith("_"))) as Product["s"], sub: (p.specs?._sub as string | undefined) ?? undefined, pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
-  }));
+  const products: Product[] = (prods.data ?? []).map(toProduct);
+
   const allGames: Game[] = (games.data ?? []).map((g: any) => ({
     id: g.id, slug: g.slug, name: g.name, dev: g.developer ?? "", pub: g.publisher ?? "", year: g.year ?? 0, plat: g.platforms ?? [], genres: g.genres ?? [],
     mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: g.price_ore == null ? null : kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
@@ -46,7 +44,8 @@ export async function supabaseCatalog(): Promise<Catalog> {
     .filter((g: any) => g.release && g.release > today)
     .map((g: any) => ({ name: g.name, date: g.release, plat: g.plat, slug: g.slug, cover: g.cover }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  const live = { products: products.length > 0, games: allGames.length > 0, articles: articles.length > 0, polls: (polls.data ?? []).length > 0 };
+  // Ekte produkter tar over for demo først når katalogen har et visst omfang, så siden aldri ser halvtom ut.
+  const live = { products: products.length >= Number(process.env.CATALOG_MIN_PRODUCTS ?? 100), games: allGames.length > 0, articles: articles.length > 0, polls: (polls.data ?? []).length > 0 };
   // Hver del brukes fra databasen når den har innhold; ellers demo, så siden aldri blir tom.
   return {
     categories: categories.length ? categories : fallback.categories,
@@ -89,4 +88,17 @@ export async function supabaseProductExtra(id: string) {
     } catch {}
   }
   return { gallery: (data.gallery ?? []) as string[], summary: data.summary as string | null, source: data.image_source as string | null, ean: data.ean as string | null, mpn: data.mpn as string | null, ...sheet };
+}
+
+const PRODUCT_COLS = "id,slug,name,brand,category_id,image_url,image_source,specs,pros,cons,min_price_ore,prev_price_ore";
+function toProduct(p: any): Product {
+  return {
+    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, imageSource: p.image_source ?? null,
+    s: Object.fromEntries(Object.entries(p.specs ?? {}).filter(([k]) => !k.startsWith("_"))) as Product["s"], sub: (p.specs?._sub as string | undefined) ?? undefined,
+    pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
+  };
+}
+export async function supabaseProductBySlug(slug: string): Promise<Product | null> {
+  const { data } = await client().from("product_list").select(PRODUCT_COLS).eq("slug", slug).eq("active", true).maybeSingle();
+  return data ? toProduct(data) : null;
 }

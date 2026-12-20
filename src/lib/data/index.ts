@@ -25,6 +25,8 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
       c = demoCatalog();
     }
   }
+  // Kun for lokal test: simulerer en ekte katalog uten butikkpriser.
+  if (process.env.SIM_NOPRICE === "1") c = { ...c, products: c.products.map((p) => ({ ...p, price: 0, prev: null, demo: false, s: p.id.endsWith("1") ? {} : p.s, sub: "16 GB GDDR7 · 3 vifter" })), live: { ...c.live, products: true }, source: "supabase" };
   const idx = indexMap(c.products, c.categories);
   for (const p of c.products) p.idx = idx[p.id] ?? 0;
   return c;
@@ -33,7 +35,11 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
 
 export async function getProductBySlug(slug: string) {
   const c = await getCatalog();
-  return c.products.find((p) => p.slug === slug) ?? null;
+  const hit = c.products.find((p) => p.slug === slug);
+  if (hit || !supabaseEnabled() || c.live.products) return hit ?? null;
+  // Katalogen viser fortsatt demo (for få ekte produkter ennå), men ekte produktsider kan likevel åpnes direkte.
+  const { supabaseProductBySlug } = await import("@/lib/data/supabase");
+  return supabaseProductBySlug(slug);
 }
 
 export async function getPriceHistory(p: Product): Promise<PricePoint[]> {

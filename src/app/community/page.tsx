@@ -17,7 +17,7 @@ export default async function Page() {
       <p className="mute" style={{ maxWidth: "70ch" }}>Stem i avstemninger og finn inspirasjon til oppsettet ditt. Diskusjoner og opplasting av egne oppsett kommer med brukerkontoer.</p>
       <div className="grid g3" style={{ marginTop: 16 }}>{c.polls.map((p) => <div className="panel" key={p.id}><PollBox p={p} demo={demo} /></div>)}</div>
       {demo && <p className="sm mute"><Demo /> Stemmetallene inkluderer demostemmer. Din stemme lagres i nettleseren.</p>}
-      <section className="panel" style={{ marginTop: 16 }}><div className="ph"><h2><Ico n="users" />Oppsett-inspirasjon</h2></div><div className="setups">{c.setups.map((s) => <SetupCard key={s.id} s={s} products={c.products} />)}</div></section>
+      {!c.live.products && <section className="panel" style={{ marginTop: 16 }}><div className="ph"><h2><Ico n="users" />Oppsett-inspirasjon</h2></div><div className="setups">{c.setups.map((s) => <SetupCard key={s.id} s={s} products={c.products} />)}</div></section>}
       <section className="panel" style={{ marginTop: 16 }}><div className="ph"><h2>Diskusjoner</h2></div><div className="empty">Diskusjonsforumet åpner når brukerkontoer og moderering er på plass.</div></section>
     </div>
   );
