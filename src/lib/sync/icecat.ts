@@ -87,6 +87,9 @@ function productName(gi: any, brand: string): string {
   // Korte navn («990 PRO») får med første nøkkelegenskap («2 TB»).
   if (n.length < 12 && parts[1] && parts[1].length <= 10 && !n.includes(parts[1])) n = `${n} ${parts[1]}`;
   if (!n || /^[A-Z0-9.\-_/]+$/.test(n)) n = strip(gi.TitleInfo?.GeneratedIntTitle || gi.Title || n);
+  n = n.replace(/\s+(graphics card|skjermkort|gaming monitor|monitor)$/i, "");
+  // Butikkspesifikke varenumre på slutten («Cyborg 15 Max C13WEO-1005FRYNN») fjernes når navnet ellers er beskrivende.
+  if (/\s/.test(n)) n = n.replace(/\s+(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]+-[A-Z0-9-]{3,}$/, "");
   // Kodeaktige navn («ROG -ASTRAL-RTX5090-P32G-EDITION20») gjøres lesbare.
   if (!/[a-z]/.test(n) && (n.match(/-/g) ?? []).length >= 2) n = n.replace(/\s*-\s*/g, " ").replace(/\b(RTX|RX|GTX|ARC)(\d)/g, "$1 $2").replace(/\s+/g, " ").trim();
   if (n.length > 90) n = n.slice(0, 90).replace(/[\s,;-]+\S*$/, "");
@@ -170,8 +173,20 @@ export async function icecatLookup(shop: string, q: { ean?: string | null; brand
 }
 
 /** Nøkkeltall i våre kategorier fra Icecats feature-ID-er (språkuavhengige). */
+const num = (v: string) => (Number.isFinite(+v) && +v > 0 ? +v : null);
+const yes = (re: RegExp) => (v: string) => re.test(v);
+const txt = (v: string) => v.trim() || null;
 const SPECMAP: Record<string, Record<string, [string, (v: string) => unknown]>> = {
-  lagring: { "5586": ["cap", (v) => Math.round((+v / 1000) * 10) / 10], "1644": ["read", (v) => +v], "21": ["gen", (v) => v.replace("PCI Express", "PCIe")] },
+  lagring: { "5586": ["cap", (v) => (num(v) ? Math.round((+v / 1000) * 10) / 10 : null)], "1644": ["read", num], "21": ["gen", (v) => v.replace("PCI Express", "PCIe")] },
+  skjermkort: { "18403": ["vram", num] },
+  prosessorer: { "6089": ["cores", num], "7978": ["boost", num], "44525": ["tdp", num], "2325": ["sock", txt] },
+  skjermer: { "944": ["size", num], "1585": ["res", txt], "7450": ["hz", num], "15285": ["panel", txt] },
+  mus: { "94": ["weight", num], "1773": ["dpi", num], "11154": ["poll", num], "1655": ["wl", yes(/wireless/i)] },
+  headset: { "94": ["weight", num], "1655": ["wl", yes(/wireless/i)], "2190": ["plat", txt] },
+  tastatur: { "1655": ["wl", yes(/wireless/i)], "11154": ["poll", num] },
+  "gaming-laptop": { "9018": ["gpu", (v) => v.replace(/\s*Laptop\s*$/i, "").trim()], "944": ["screen", (v) => (num(v) ? `${v}"` : null)], "7450": ["hz", num], "11381": ["ram", num], "94": ["weight", (v) => (num(v) ? Math.round(+v / 100) / 10 : null)] },
+  "gaming-pc": { "47": ["cpu", txt], "9018": ["gpu", txt], "11381": ["ram", num], "3318": ["ssd", (v) => (num(v) ? Math.round((+v / 1000) * 10) / 10 : null)] },
+  kontrollere: { "2190": ["plat", txt], "1655": ["wl", yes(/wireless/i)] },
 };
 function mapSpecs(cat: string, s: Sheet): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -210,7 +225,15 @@ export async function upsertFromSheet(db: SupabaseClient, s: Sheet, forcedCat?: 
   if (!forcedCat && map?.gamingOnly && !s.gaming) return "skipped";
   if (cat === "lagring" && !/nvme|m\.2/i.test(`${s.name} ${s.summary ?? ""}`)) return "skipped";
   await storeSheet(db, s);
-  const specs = { ...mapSpecs(cat, s), ...(s.sub ? { _sub: s.sub } : {}) };
+  const mapped = mapSpecs(cat, s);
+  const short = (g: unknown) => String(g ?? "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "").replace(/GeForce\s+/i, "");
+  // For maskiner er skjermkort, minne og lagring det som skiller variantene.
+  const sub =
+    cat === "gaming-laptop" ? [short(mapped.gpu), mapped.ram && `${mapped.ram} GB`, mapped.screen, mapped.hz && `${mapped.hz} Hz`].filter(Boolean).join(" · ")
+    : cat === "gaming-pc" ? [short(mapped.gpu), mapped.cpu, mapped.ram && `${mapped.ram} GB`].filter(Boolean).join(" · ")
+    : cat === "skjermer" ? [mapped.size && `${mapped.size}"`, mapped.res, mapped.hz && `${mapped.hz} Hz`, mapped.panel].filter(Boolean).join(" · ")
+    : s.sub;
+  const specs = { ...mapped, ...(sub ? { _sub: sub } : {}) };
   const row = {
     name: s.name, brand: s.brand, category_id: cat, ean: s.ean, mpn: s.mpn, image_url: s.image, image_source: "icecat", gallery: s.gallery,
     summary: s.summary, icecat_id: s.icecatId, icecat_checked_at: new Date().toISOString(), specs, updated_at: new Date().toISOString(),
