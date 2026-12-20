@@ -19,7 +19,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
   const today = new Date().toISOString().slice(0, 10);
   const [cats, prods, games, arts, polls, quizzes] = await Promise.all([
     db.from("categories").select("*").order("sort"),
-    db.from("product_list").select("*").eq("active", true),
+    db.from("product_list").select("id,slug,name,brand,category_id,image_url,image_source,specs,pros,cons,min_price_ore,prev_price_ore").eq("active", true).order("created_at", { ascending: false }).limit(5000),
     db.from("games").select("*").order("release_date", { ascending: false }).limit(2000),
     db.from("articles").select("*").eq("status", "published").lte("publish_at", new Date().toISOString()).order("publish_at", { ascending: false }).limit(200),
     db.from("poll_results").select("*").eq("active", true),
@@ -30,9 +30,9 @@ export async function supabaseCatalog(): Promise<Catalog> {
   const fallback = demoCatalog();
   const categories: Category[] = (cats.data ?? []).map((c: any) => ({ id: c.id, name: c.name, group: c.grp, icon: c.icon, desc: c.description, specs: c.specs }));
   const products: Product[] = (prods.data ?? []).map((p: any) => ({
-    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, gallery: p.gallery ?? [], summary: p.summary ?? null, imageSource: p.image_source ?? null,
+    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, imageSource: p.image_source ?? null,
     s: p.specs ?? {}, pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
-  })).filter((p: Product) => p.price > 0);
+  }));
   const allGames: Game[] = (games.data ?? []).map((g: any) => ({
     id: g.id, slug: g.slug, name: g.name, dev: g.developer ?? "", pub: g.publisher ?? "", year: g.year ?? 0, plat: g.platforms ?? [], genres: g.genres ?? [],
     mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: g.price_ore == null ? null : kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
@@ -74,4 +74,19 @@ export async function supabaseOffers(productId: string) {
   const { data, error } = await client().from("offers").select("price_ore,url,stock,updated_at,merchants(name)").eq("product_id", productId).order("price_ore");
   if (error) throw new Error(error.message);
   return (data ?? []).map((o: any) => ({ merchant: o.merchants?.name ?? "Butikk", price: kr(o.price_ore), url: o.url, stock: o.stock ?? "", updatedAt: o.updated_at }));
+}
+
+/** Tunge produktdata som bare trengs på produktsiden: bildegalleri, beskrivelse og alle spesifikasjoner fra Icecat. */
+export async function supabaseProductExtra(id: string) {
+  const { data, error } = await client().from("products").select("gallery,summary,icecat_id,image_source,ean,mpn").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  let sheet: { features?: [string, [string, string][]][]; highlights?: string[]; description?: string | null } = {};
+  if (data.icecat_id) {
+    try {
+      const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/bilder/icecat/${data.icecat_id}.json`;
+      const r = await fetch(url, { next: { revalidate: 86400 } });
+      if (r.ok) sheet = await r.json();
+    } catch {}
+  }
+  return { gallery: (data.gallery ?? []) as string[], summary: data.summary as string | null, source: data.image_source as string | null, ean: data.ean as string | null, mpn: data.mpn as string | null, ...sheet };
 }

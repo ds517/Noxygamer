@@ -24,11 +24,10 @@ export const viewport: Viewport = { themeColor: "#0b1533", width: "device-width"
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const c = await getCatalog();
-  const catName = Object.fromEntries(c.categories.map((x) => [x.id, x.name]));
   const idx: SearchIndex = {
     cats: c.categories.map(({ id, name }) => ({ id, name })),
-    products: c.products.map(({ id, slug, name, brand, cat, price }) => ({ id, slug, name, brand, cat, catName: catName[cat] ?? "", price })),
-    games: c.games.map(({ slug, name, year, genres, dev }) => ({ slug, name, year, genres, dev })),
+    products: [], // lastes ved behov fra /api/sok
+    games: [],
     articles: c.articles.map(({ slug, title, cat }) => ({ slug, title, cat })),
     quizzes: c.quizzes.map(({ id, title }) => ({ id, title })),
     upcoming: c.upcoming.map(({ name, date }) => ({ name, date })),

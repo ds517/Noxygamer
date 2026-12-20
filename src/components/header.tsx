@@ -3,13 +3,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { art, CATICON, I } from "@/lib/art";
-import { daysUntil, fdate, kr } from "@/lib/calc";
+import { daysUntil, fdate, kr, pkr } from "@/lib/calc";
 import { useStore } from "@/components/store";
 import { Ico } from "@/components/svg";
 
 export type SearchIndex = {
   cats: { id: string; name: string }[];
-  products: { id: string; slug: string; name: string; brand: string; cat: string; catName: string; price: number }[];
+  products: { id: string; slug: string; name: string; brand: string; cat: string; catName: string; price: number; image?: string | null }[];
   games: { slug: string; name: string; year: number; genres: string[]; dev: string }[];
   articles: { slug: string; title: string; cat: string }[];
   quizzes: { id: string; title: string }[];
@@ -44,7 +44,7 @@ function useSearch(idx: SearchIndex, q: string) {
     }
     return [
       ["Kategorier", grp(idx.cats, (c) => sc(c.name), (c) => ({ href: `/produkter/${c.id}`, thumb: I[CATICON[c.id]], title: c.name, sub: "Kategori" }))],
-      ["Produkter", grp(idx.products, (p) => Math.max(sc(p.name), sc(p.brand) * 0.8, sc(p.catName) * 0.6), (p) => ({ href: `/produkt/${p.slug}`, thumb: art(CATICON[p.cat], p.id), title: p.name, sub: `${p.brand} · ${kr(p.price)}` }))],
+      ["Produkter", grp(idx.products, (p) => Math.max(sc(p.name), sc(p.brand) * 0.8, sc(p.catName) * 0.6), (p) => ({ href: `/produkt/${p.slug}`, thumb: p.image ? `<img src="${p.image.replace(/"/g, "")}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;background:#fff">` : art(CATICON[p.cat], p.id), title: p.name, sub: `${p.brand} · ${pkr(p.price)}` }))],
       ["Spill", grp(idx.games, (g) => Math.max(sc(g.name), sc(g.dev) * 0.7, g.genres.some((x) => sc(x)) ? 0.6 : 0), (g) => ({ href: `/spill/${g.slug}`, thumb: I.pad, title: g.name, sub: `${g.year} · ${g.genres.slice(0, 2).join(", ")}` }))],
       ["Artikler og guider", grp(idx.articles, (a) => Math.max(sc(a.title), sc(a.cat) * 0.5), (a) => ({ href: `/nyheter/${a.slug}`, thumb: I.news, title: a.title, sub: a.cat }))],
       ["Tester", grp(idx.quizzes, (x) => sc(x.title), (x) => ({ href: `/tester/${x.id}`, thumb: I.quiz, title: x.title, sub: "Test" }))],
@@ -53,10 +53,21 @@ function useSearch(idx: SearchIndex, q: string) {
   }, [idx, q]);
 }
 
-export function Header({ idx, ga }: { idx: SearchIndex; ga: string }) {
+export function Header({ idx: base, ga }: { idx: SearchIndex; ga: string }) {
   const path = usePathname();
   const router = useRouter();
   const { s, update, modal } = useStore();
+  // Produkter og spill hentes først når søk, varsler eller sammenligning trenger dem.
+  const [full, setFull] = useState<Pick<SearchIndex, "products" | "games"> | null>(null);
+  const loading = useRef(false);
+  const loadIndex = () => {
+    if (full || loading.current) return;
+    loading.current = true;
+    fetch("/api/sok").then((r) => r.json()).then(setFull).catch(() => { loading.current = false; });
+  };
+  const idx = useMemo(() => (full ? { ...base, ...full } : base), [base, full]);
+  const needIdx = s.cmp.ids.length > 0 || Object.keys(s.alerts).length > 0;
+  useEffect(() => { if (needIdx) loadIndex(); });
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -171,7 +182,7 @@ export function Header({ idx, ga }: { idx: SearchIndex; ga: string }) {
           </nav>
           <div className="hsearch">
             <input type="search" placeholder="Søk etter spill, produkter eller guider …" aria-label="Søk" autoComplete="off" value={q}
-              onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(-1); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
+              onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(-1); loadIndex(); }} onFocus={() => { setOpen(true); loadIndex(); }} onKeyDown={onKey} />
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
           </div>
           <div className="hicons">
@@ -202,7 +213,7 @@ export function Header({ idx, ga }: { idx: SearchIndex; ga: string }) {
 
       <div id="sp" className={open ? "open" : ""} role="dialog" aria-label="Søk">
         <div className="box">
-          <input ref={mq} className="mq" type="search" placeholder="Søk i Noxygamer …" aria-label="Søk" value={q} onChange={(e) => { setQ(e.target.value); setHi(-1); }} onKeyDown={onKey} />
+          <input ref={mq} className="mq" type="search" placeholder="Søk i Noxygamer …" aria-label="Søk" value={q} onFocus={loadIndex} onChange={(e) => { setQ(e.target.value); setHi(-1); loadIndex(); }} onKeyDown={onKey} />
           {res ? (
             res.length ? (
               res.map(([title, hits]) => (

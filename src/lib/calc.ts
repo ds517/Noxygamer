@@ -3,6 +3,8 @@ import type { Category, PricePoint, Product } from "@/lib/types";
 
 export const nf = new Intl.NumberFormat("nb-NO");
 export const kr = (v: number) => (v === 0 ? "Gratis" : nf.format(Math.round(v)) + " kr");
+/** Produktpris: 0 betyr at ingen butikk har pris ennå. */
+export const pkr = (v: number) => (v > 0 ? nf.format(Math.round(v)) + " kr" : "Pris kommer snart");
 export const MON = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
 export const MONTHS = ["Januar", "Februar", "Mars", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Desember"];
 

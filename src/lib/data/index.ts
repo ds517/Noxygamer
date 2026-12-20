@@ -54,3 +54,9 @@ export async function getOffers(p: Product): Promise<Offer[]> {
   const { supabaseOffers } = await import("@/lib/data/supabase");
   return supabaseOffers(p.id);
 }
+
+export async function getProductExtra(p: Product) {
+  if (p.demo || !supabaseEnabled()) return null;
+  const { supabaseProductExtra } = await import("@/lib/data/supabase");
+  return supabaseProductExtra(p.id);
+}

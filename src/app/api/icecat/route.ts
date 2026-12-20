@@ -19,7 +19,9 @@ export async function GET(req: Request) {
         const r = await fetch(`https://data.icecat.biz/export/freexml/${f}`, { method: "HEAD", headers: icecatAuth() });
         sizes[f] = { status: r.status, bytes: r.headers.get("content-length") };
       }
-      return Response.json({ sizes });
+      const g = await fetch("https://data.icecat.biz/export/freexml/refs/CategoriesList.xml.gz", { headers: icecatAuth() });
+      const body = g.ok ? "(ok)" : (await g.text()).slice(0, 600);
+      return Response.json({ sizes, env: { shop: !!process.env.ICECAT_SHOPNAME, password: !!process.env.ICECAT_PASSWORD, passwordLen: process.env.ICECAT_PASSWORD?.length ?? 0, token: !!process.env.ICECAT_API_TOKEN }, body, ip: await fetch("https://api.ipify.org").then((r) => r.text()).catch(() => "?") });
     }
     if (what === "cats") {
       const names = await categoryNames();

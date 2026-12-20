@@ -2,6 +2,8 @@ import "server-only";
 
 /** Nedlasting av Open Icecat-eksportfiler (indekser og referanselister). Krever ICECAT_SHOPNAME og ICECAT_PASSWORD. */
 export function icecatAuth(): Record<string, string> {
+  // API-token anbefales av Icecat: da sjekkes ikke IP-hvitelisten (Vercel har skiftende IP-adresser).
+  if (process.env.ICECAT_API_TOKEN) return { "Api-Token": process.env.ICECAT_API_TOKEN };
   const u = process.env.ICECAT_SHOPNAME, p = process.env.ICECAT_PASSWORD;
   if (!u || !p) throw new Error("Mangler ICECAT_SHOPNAME eller ICECAT_PASSWORD");
   return { Authorization: "Basic " + Buffer.from(`${u}:${p}`).toString("base64") };
