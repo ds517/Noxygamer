@@ -30,7 +30,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
   const fallback = demoCatalog();
   const categories: Category[] = (cats.data ?? []).map((c: any) => ({ id: c.id, name: c.name, group: c.grp, icon: c.icon, desc: c.description, specs: c.specs }));
   const products: Product[] = (prods.data ?? []).map((p: any) => ({
-    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url,
+    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, gallery: p.gallery ?? [], summary: p.summary ?? null, imageSource: p.image_source ?? null,
     s: p.specs ?? {}, pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
   })).filter((p: Product) => p.price > 0);
   const allGames: Game[] = (games.data ?? []).map((g: any) => ({

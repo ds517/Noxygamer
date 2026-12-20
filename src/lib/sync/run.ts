@@ -2,6 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { slugify } from "@/lib/slug";
 import { guessCategory, parseFeed, type FeedRow } from "@/lib/sync/parse";
+import { enrichFromIcecat } from "@/lib/sync/icecat";
 
 /** Server-klient med service_role. Brukes bare i synkjobber, aldri i nettleseren. */
 export function serviceClient(): SupabaseClient {
@@ -43,7 +44,14 @@ export async function syncFeeds() {
   // 3) Laveste pris per dag til prishistorikk.
   const { data: hist, error: he } = await db.rpc("record_price_history");
   if (he) throw he;
-  return { merchants: report, priceHistoryRows: hist };
+  // 4) Offisielle bilder og spesifikasjoner fra Icecat for nye produkter.
+  let icecat: unknown;
+  try {
+    icecat = await enrichFromIcecat(db);
+  } catch (e) {
+    icecat = { error: e instanceof Error ? e.message : String(e) };
+  }
+  return { merchants: report, priceHistoryRows: hist, icecat };
 }
 
 async function matchAndCreate(db: SupabaseClient, merchantId: string, rows: FeedRow[]) {
@@ -66,7 +74,7 @@ async function matchAndCreate(db: SupabaseClient, merchantId: string, rows: Feed
     if (!cat || !r.ean || !r.brand) continue; // usikre varer venter på manuell plassering
     const name = r.brand && r.name.toLowerCase().startsWith(r.brand.toLowerCase()) ? r.name.slice(r.brand.length).trim() : r.name;
     const base = slugify(`${r.brand} ${name}`).slice(0, 90);
-    const { data, error } = await db.from("products").insert({ slug: `${base}-${r.ean.slice(-4)}`, name, brand: r.brand, category_id: cat, ean: r.ean, mpn: r.mpn, image_url: r.image }).select("id").single();
+    const { data, error } = await db.from("products").insert({ slug: `${base}-${r.ean.slice(-4)}`, name, brand: r.brand, category_id: cat, ean: r.ean, mpn: r.mpn, image_url: r.image, image_source: r.image ? "feed" : null }).select("id").single();
     if (error) { if (error.code === "23505") continue; throw error; }
     byEan.set(r.ean, data.id);
     created++;

@@ -30,6 +30,9 @@ export type Product = {
   cat: string;
   price: number; // laveste pris i kroner
   image: string | null; // bilde fra feed/produsent; null = illustrasjon
+  gallery?: string[]; // flere offisielle bilder (Icecat)
+  summary?: string | null; // kort produsentbeskrivelse (Icecat)
+  imageSource?: string | null; // feed | icecat | manual
   s: Record<string, SpecValue>;
   pros: string[];
   cons: string[];

@@ -6,7 +6,8 @@ import { chg, fmtSpec, kr } from "@/lib/calc";
 import { getCatalog, getOffers, getPriceHistory, getProductBySlug } from "@/lib/data";
 import { ArticleArt, Chart, Crumbs } from "@/components/blocks";
 import { ArticleCard, CompareButton, FavButton, ProductCard, RateStars, ShareButton } from "@/components/cards";
-import { Demo, Ico, ProductImage } from "@/components/svg";
+import { Demo, Ico } from "@/components/svg";
+import { Gallery } from "@/components/gallery";
 import { AlertButton, MerchantButton } from "@/components/tools";
 
 export const revalidate = 3600;
@@ -45,10 +46,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       <Crumbs items={[["Produkter", "/produkter"], [cat.name, `/produkter/${cat.id}`], [p.name]]} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <section className="pdtop">
-        <div className="panel pdart"><FavButton t="p" id={p.id} name={p.name} /><ProductImage image={p.image} type={CATICON[p.cat]} seed={p.id} alt={p.name} /></div>
+        <div className="panel pdart"><FavButton t="p" id={p.id} name={p.name} /><Gallery image={p.image} gallery={p.gallery ?? []} type={CATICON[p.cat]} seed={p.id} alt={p.name} />{p.imageSource === "icecat" && <div className="credit">Bilder og produktdata: <a href="https://icecat.biz" target="_blank" rel="noopener">Icecat</a></div>}</div>
         <div className="panel pdinfo">
           <div className="sm mute">{p.brand} · {cat.name}</div>
           <h1 className="ptitle" style={{ fontSize: "clamp(28px,3.4vw,40px)" }}>{p.name}</h1>
+          {p.summary && <p className="sm mute" style={{ margin: "0 0 8px" }}>{p.summary}</p>}
           <div className="stars"><Ico n="star" />{p.idx.toFixed(1)} <span className="mute sm" style={{ fontWeight: 500 }}>Noxygamer-indeks (beregnet)</span></div>
           <div className="bigprice"><span className="sm mute">Laveste pris {p.demo && <Demo />}</span><b>{kr(p.price)}</b>{ch !== 0 && <span className={"pchg" + (ch > 0 ? " rise" : "")}>{ch > 0 ? "+" : ""}{ch} % siste måned</span>}</div>
           <div className="pdact"><CompareButton p={p} catName={cat.name} /><AlertButton p={p} /><ShareButton /></div>
