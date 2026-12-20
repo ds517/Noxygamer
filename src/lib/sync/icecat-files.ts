@@ -1,4 +1,6 @@
 import "server-only";
+import { Readable } from "node:stream";
+import { createGunzip, constants as zlibConstants } from "node:zlib";
 
 /** Nedlasting av Open Icecat-eksportfiler (indekser og referanselister). Krever ICECAT_SHOPNAME og ICECAT_PASSWORD. */
 export function icecatAuth(): Record<string, string> {
@@ -9,13 +11,26 @@ export function icecatAuth(): Record<string, string> {
   return { Authorization: "Basic " + Buffer.from(`${u}:${p}`).toString("base64") };
 }
 
-/** Strømmer en .gz-fil som tekstbiter, uten å holde hele filen i minnet. */
+/** Strømmer en .gz-fil som tekstbiter, uten å holde hele filen i minnet. Tåler gzip med flere deler og søppel på slutten. */
 export async function* gzText(url: string): AsyncGenerator<string> {
-  const r = await fetch(url, { headers: icecatAuth() });
+  const r = await fetch(url, { headers: icecatAuth(), cache: "no-store" });
   if (!r.ok || !r.body) throw new Error(`Icecat-fil ${url.split("/").slice(-2).join("/")}: HTTP ${r.status}`);
-  const stream = r.body.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream());
+  const gunzip = createGunzip({ finishFlush: zlibConstants.Z_SYNC_FLUSH });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for await (const chunk of stream as any as AsyncIterable<string>) yield chunk;
+  const src = Readable.fromWeb(r.body as any);
+  src.on("error", (e) => gunzip.destroy(e));
+  src.pipe(gunzip);
+  const dec = new TextDecoder("utf-8");
+  try {
+    for await (const chunk of gunzip) yield dec.decode(chunk as Buffer, { stream: true });
+  } catch (e) {
+    // Noen Icecat-filer har avsluttende søppel etter gzip-strømmen; data før det er gyldige.
+    if (!/trailing|unexpected end|incorrect header/i.test(String((e as Error).message))) throw e;
+  } finally {
+    src.destroy();
+  }
+  const rest = dec.decode();
+  if (rest) yield rest;
 }
 
 export async function* gzLines(url: string): AsyncGenerator<string> {
