@@ -29,7 +29,8 @@ export async function supabaseCatalog(): Promise<Catalog> {
 
   const fallback = demoCatalog();
   const categories: Category[] = (cats.data ?? []).map((c: any) => ({ id: c.id, name: c.name, group: c.grp, icon: c.icon, desc: c.description, specs: c.specs }));
-  const products: Product[] = (prods.data ?? []).map(toProduct);
+  // Datablader uten ordentlig navn (bare et varenummer) holdes utenfor.
+  const products: Product[] = (prods.data ?? []).map(toProduct).filter((p: Product) => !/\b\d{9,}\b/.test(p.name));
 
   const allGames: Game[] = (games.data ?? []).map((g: any) => ({
     id: g.id, slug: g.slug, name: g.name, dev: g.developer ?? "", pub: g.publisher ?? "", year: g.year ?? 0, plat: g.platforms ?? [], genres: g.genres ?? [],

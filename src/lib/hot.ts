@@ -22,6 +22,8 @@ export function hotScore(p: { cat: string; name: string; sub?: string; brand?: s
   const t = `${p.brand ?? ""} ${p.name} ${p.sub ?? ""}`;
   let s = 0;
   for (const [cat, re, w] of HOT) if (cat === p.cat && w > s && re.test(t)) s = w;
+  // Selve produktet først, pakker med spill/tilbehør etter.
+  if (s && /\s\+\s|bundle|\bpakke\b/i.test(p.name)) s = Math.max(1, s - 3);
   return s;
 }
 
