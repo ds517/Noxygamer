@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fdate } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
-import { ArticleArt, articleImage, Crumbs } from "@/components/blocks";
+import { ArticleArt, articleImage, articleProductImage, Crumbs } from "@/components/blocks";
 import { ArticleCard, FavButton, ProductCard, ShareButton } from "@/components/cards";
 import { Demo, Ico } from "@/components/svg";
 
@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         <div className="sm mute meta">Redaksjonen {!c.live.articles && <Demo />} · <Ico n="cal" />{fdate(a.date)} · <Ico n="clock" />{a.min} min lesetid
           <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}><FavButton t="a" id={a.id} name={a.title} big /><ShareButton /></span></div>
         <div className={`aimg h-${a.hue} ahero`}><ArticleArt a={a} c={c} /></div>
-        {articleImage(a, c) && !a.image && <p className="sm mute" style={{ marginTop: 4 }}>Bilde: IGDB.com</p>}
+        {articleImage(a, c) && !a.image ? <p className="sm mute" style={{ marginTop: 4 }}>Bilde: IGDB.com</p> : !a.image && articleProductImage(a, c) ? <p className="sm mute" style={{ marginTop: 4 }}>Produktbilder: Open Icecat</p> : null}
         {a.body.map(([h, t]) => <section key={h}><h2>{h}</h2><p>{t}</p></section>)}
         {a.sources && <><h2>Kilder</h2><ul>{c.upcomingSources.map(([t, u]) => <li key={u}><a href={u} target="_blank" rel="noopener">{t}</a></li>)}</ul></>}
       </article>

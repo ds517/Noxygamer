@@ -34,6 +34,14 @@ export function articleImage(a: Article, c: ArtSrc): string | null {
   }
   return null;
 }
+/** Produktbilde fra produktene i saken (brukes i toppen av artikkelen når saken ikke har eget bilde). */
+export function articleProductImage(a: Article, c: ArtSrc): string | null {
+  for (const id of a.rel) {
+    const p = c.products.find((x) => x.id === id);
+    if (p?.image) return p.image;
+  }
+  return null;
+}
 export function ArticleArt({ a, c }: { a: Article; c: ArtSrc }) {
   const img = articleImage(a, c);
    
