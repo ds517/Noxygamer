@@ -67,6 +67,8 @@ export const isDeal = (h: PricePoint[]) => priceChange(h) <= -8;
  * Det er ikke en anmeldelse, og vises alltid som «beregnet».
  */
 export function indexScore(p: Product, cat: Category, items: Product[]): number {
+  // Uten egne spesifikasjoner gir indeksen ingen mening: vis den ikke (0).
+  if (!cat.specs.some(([k, , , d]) => d !== 0 && p.s[k] !== undefined && p.s[k] !== null && p.s[k] !== "")) return 0;
   let t = 0, n = 0;
   for (const [k, , , d] of cat.specs) {
     if (d === 0) continue;

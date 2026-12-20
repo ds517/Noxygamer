@@ -34,8 +34,14 @@ export async function GET(req: Request) {
     }
     if (what === "sample") {
       const out = [];
-      for (const ean of (u.searchParams.get("e") ?? "").split(",").filter(Boolean)) {
-        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { ean }, u.searchParams.get("lang") ?? undefined);
+      const ids: { ean?: string; icecatId?: number }[] = (u.searchParams.get("e") ?? "").split(",").filter(Boolean).map((ean) => ({ ean }));
+      if (u.searchParams.get("cat")) {
+        const { data } = await serviceClient().from("products").select("icecat_id").eq("category_id", u.searchParams.get("cat")!).not("icecat_id", "is", null).limit(Number(u.searchParams.get("n") ?? 2));
+        for (const r of data ?? []) ids.push({ icecatId: r.icecat_id });
+      }
+      for (const q of ids) {
+        const ean = q.ean ?? String(q.icecatId);
+        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, q, u.searchParams.get("lang") ?? "EN");
         if (!sh) { out.push({ ean, found: false }); continue; }
         // Feature-ID -> navn=verdi, for å bygge spesifikasjonskart.
         out.push({ ean, cat: sh.catId, lang: sh.lang, brand: sh.brand, name: sh.name, sub: sh.sub, gaming: sh.gaming, gallery: sh.gallery.length, f: Object.fromEntries(Object.entries(sh.featureIds).map(([id, v]) => [id, `${sh.featureNames[id]}=${v}`.slice(0, 60)])) });

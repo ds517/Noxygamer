@@ -10,7 +10,7 @@ import { ensureDataBucket, fetchSheet, upsertFromSheet } from "@/lib/sync/icecat
 
 // Icecat-kategori-ID -> vår kategori, om modellnavnet må se ut som gaming, og et eventuelt ekstra navnefilter.
 export const CAT_IDS: Record<number, { cat: string; gaming: boolean; must?: RegExp; not?: RegExp }> = {
-  170: { cat: "skjermkort", gaming: false, must: /rtx|radeon|\brx\b|arc/i, not: /quadro|rtx ?a\d|rtx pro|firepro|radeon pro|workstation|\bgt ?\d{3,4}\b/i },
+  170: { cat: "skjermkort", gaming: false, must: /rtx|radeon|\brx\b|arc/i, not: /quadro|rtx ?a\d|rtx pro|arc ?pro|firepro|radeon pro|workstation|\bgt ?\d{3,4}\b/i },
   989: { cat: "prosessorer", gaming: false, must: /ryzen|core|\bi[3579]\b/i, not: /xeon|epyc|threadripper|celeron|pentium|athlon/i },
   1563: { cat: "lagring", gaming: false },
   222: { cat: "skjermer", gaming: true },

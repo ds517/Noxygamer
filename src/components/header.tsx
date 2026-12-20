@@ -258,8 +258,8 @@ export function Header({ idx: base, ga }: { idx: SearchIndex; ga: string }) {
 
 function Tray({ idx, path }: { idx: SearchIndex; path: string }) {
   const { s, update } = useStore();
-  if (!s.cmp.ids.length || path.startsWith("/sammenlign")) return null;
   const items = s.cmp.ids.map((id) => idx.products.find((p) => p.id === id)).filter(Boolean);
+  if (!items.length || path.startsWith("/sammenlign")) return null;
   return (
     <div id="tray" className="open">
       <div className="tt">{items.map((p) => <span key={p!.id} title={p!.name} dangerouslySetInnerHTML={{ __html: art(CATICON[p!.cat], p!.id) }} />)}</div>

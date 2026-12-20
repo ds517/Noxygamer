@@ -87,6 +87,8 @@ function productName(gi: any, brand: string): string {
   // Korte navn («990 PRO») får med første nøkkelegenskap («2 TB»).
   if (n.length < 12 && parts[1] && parts[1].length <= 10 && !n.includes(parts[1])) n = `${n} ${parts[1]}`;
   if (!n || /^[A-Z0-9.\-_/]+$/.test(n)) n = strip(gi.TitleInfo?.GeneratedIntTitle || gi.Title || n);
+  // Kodeaktige navn («ROG -ASTRAL-RTX5090-P32G-EDITION20») gjøres lesbare.
+  if (!/[a-z]/.test(n) && (n.match(/-/g) ?? []).length >= 2) n = n.replace(/\s*-\s*/g, " ").replace(/\b(RTX|RX|GTX|ARC)(\d)/g, "$1 $2").replace(/\s+/g, " ").trim();
   if (n.length > 90) n = n.slice(0, 90).replace(/[\s,;-]+\S*$/, "");
   n = n
     .replace(/\s+-\s+(wired |wireless |trådløs )?(gaming )?(headset|mouse|keyboard|mus|tastatur)\b(\s+-\s+[\w/ |-]+)?/i, (m, _a, _b, _c, tail) => (tail ? " " + tail.replace(/^\s+-\s+/, "– ") : ""))
@@ -216,8 +218,8 @@ export async function upsertFromSheet(db: SupabaseClient, s: Sheet, forcedCat?: 
   const { data: existing } = await db.from("products").select("id,image_source").or(`icecat_id.eq.${s.icecatId}${s.ean ? `,ean.eq.${s.ean}` : ""}`).limit(1).maybeSingle();
   if (existing) {
     const upd: Record<string, unknown> = { ...row };
-    if (existing.image_source === "manual") { delete upd.image_url; delete upd.image_source; }
-    delete upd.name; delete upd.category_id; // egne endringer av navn/kategori beholdes
+    if (existing.image_source === "manual") { delete upd.image_url; delete upd.image_source; delete upd.name; }
+    delete upd.category_id; // egne endringer av kategori beholdes
     const { error } = await db.from("products").update(upd).eq("id", existing.id);
     if (error) throw error;
     return "updated";
