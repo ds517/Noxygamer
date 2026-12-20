@@ -33,7 +33,8 @@ const QUEUE = "system/icecat-queue.json";
 type Item = { id: number; cat: string; added: string };
 
 
-export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string } = {}) {
+export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number } = {}) {
+  const peek: string[] = [];
   const t0 = Date.now();
   const file = opts.file ?? "EN/on_market.index.csv.gz";
   const country = (opts.country ?? "NO").toUpperCase();
@@ -48,6 +49,7 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     const f = line.split("\t");
     const c = CAT_IDS[+f[col.catid]];
     if (!c) continue;
+    if (opts.peek && +f[col.catid] === opts.peek && peek.length < 25) peek.push([f[col.model_name], f[col.prod_id], f[col.country_market], f[col.date_added], f[col.quality], f[col.m_supplier_name]].join(" | "));
     if (col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
     if ((f[col.quality] ?? "").toUpperCase() === "NOEDITOR") continue;
     const added = (f[col.date_added] || f[col.updated] || "").replace(/\D/g, "");
@@ -77,6 +79,7 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
   const mixed: Item[] = [];
   for (let i = 0; mixed.length < queue.length; i++) for (const l of byCat.values()) if (l[i]) mixed.push(l[i]);
   await saveQueue(db, mixed);
+  if (opts.peek) return { peek, header };
   return { rows, kept, queued: mixed.length, perCat, seconds: Math.round((Date.now() - t0) / 1000), complete: Date.now() - t0 <= 250_000 };
 }
 

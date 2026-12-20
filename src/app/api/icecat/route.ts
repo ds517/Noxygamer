@@ -43,7 +43,7 @@ export async function GET(req: Request) {
       return Response.json(out);
     }
     if (what === "scan") {
-      return Response.json(await scanIndex(serviceClient(), { file: u.searchParams.get("file") ?? undefined, country: u.searchParams.get("c") ?? undefined, since: u.searchParams.get("since") ?? undefined }));
+      return Response.json(await scanIndex(serviceClient(), { file: u.searchParams.get("file") ?? undefined, country: u.searchParams.get("c") ?? undefined, since: u.searchParams.get("since") ?? undefined, peek: Number(u.searchParams.get("peek") ?? 0) || undefined }));
     }
     if (what === "queue") {
       const r = await processQueue(serviceClient(), Number(u.searchParams.get("ms") ?? 200000));

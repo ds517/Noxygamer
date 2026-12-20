@@ -178,7 +178,7 @@ export async function runIcecatScan() {
   let msg: string;
   try {
     const r = await scanIndex(serviceClient());
-    msg = `Icecat-katalogen er skannet: ${r.queued} nye gamingprodukter i kø (${Object.entries(r.perCat).map(([k, v]) => `${k} ${v}`).join(", ")}). Trykk «Importer neste» for å hente dem.`;
+    msg = `Icecat-katalogen er skannet: ${"queued" in r ? r.queued : 0} nye gamingprodukter i kø (${Object.entries(("perCat" in r && r.perCat) || {}).map(([k, v]) => `${k} ${v}`).join(", ")}). Trykk «Importer neste» for å hente dem.`;
   } catch (e) {
     msg = "Feil: " + (e as Error).message;
   }
