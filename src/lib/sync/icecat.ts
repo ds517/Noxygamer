@@ -1,78 +1,231 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { slugify } from "@/lib/slug";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Open Icecat: offisielle produktbilder og spesifikasjoner fra produsentene.
- * Slås opp med strekkode (EAN/GTIN), ellers merke + produsentens varenummer.
- * Brukernavnet (ICECAT_SHOPNAME) er ikke hemmelig. Merker som bare finnes i betalt «Full Icecat» gir 403 og hoppes over.
+ * Open Icecat: offisielle produktbilder, beskrivelser og spesifikasjoner fra produsentene (gratis for «sponsor»-merker).
+ * Slås opp med strekkode (GTIN/EAN) eller merke + produsentens varenummer. Brukernavnet (ICECAT_SHOPNAME) er ikke hemmelig.
  */
-export async function icecatLookup(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null }) {
-  const base = `https://live.icecat.biz/api?lang=NO&shopname=${encodeURIComponent(shop)}&content=GeneralInfo,Image,Gallery`;
+
+/** Icecat-kategori -> vår kategori. Generelle kategorier (mus, tastatur, skjermer …) krever i tillegg at produktet er laget for gaming. */
+export const CATMAP: Record<number, { cat: string; gamingOnly: boolean }> = {
+  170: { cat: "skjermkort", gamingOnly: false },
+  195: { cat: "mus", gamingOnly: true },
+  153: { cat: "gaming-pc", gamingOnly: true },
+  1563: { cat: "lagring", gamingOnly: false },
+};
+const GAMING = /gaming|gamer|e-?sport|\brog\b|strix|\btuf\b|aorus|predator|nitro|legion|\bloq\b|\bomen\b|victus|alienware|hyperx|katana|raider|titan|stealth|cyborg|crosshair|odyssey|ultragear|pulsefire|\bcloud\b|alloy|spill/i;
+
+export type Sheet = {
+  icecatId: number;
+  catId: number;
+  brand: string;
+  name: string;
+  ean: string | null;
+  mpn: string | null;
+  image: string | null;
+  gallery: string[];
+  summary: string | null;
+  sub: string | null;
+  highlights: string[];
+  description: string | null;
+  features: [string, [string, string][]][];
+  featureIds: Record<string, string>; // Icecat feature-ID -> råverdi (for nøkkeltall)
+  gaming: boolean;
+  family: string | null;
+};
+
+const UPPER_KEEP: Record<string, string> = { GEFORCE: "GeForce", RADEON: "Radeon", NVIDIA: "NVIDIA", AMD: "AMD", INTEL: "Intel" };
+/** «GEFORCE RTX 5080 16G VENTUS 3X OC» -> «GeForce RTX 5080 16G Ventus 3X OC». Navn med små bokstaver røres ikke. */
+export function niceCase(s: string) {
+  if (/[a-zæøå]/.test(s)) return s;
+  return s
+    .split(/(\s+)/)
+    .map((w) => UPPER_KEEP[w] ?? (/\d/.test(w) || w.length <= 3 ? w : w[0] + w.slice(1).toLowerCase()))
+    .join("");
+}
+
+function cleanHtml(s: string | null | undefined) {
+  if (!s) return null;
+  const t = s
+    .replace(/<(\/?)(b|strong|i|em|ul|ol|li|p)\b[^>]*>/gi, "<$1$2>")
+    .replace(/<br\s*\/?>/gi, "<br>")
+    .replace(/<(?!\/?(b|strong|i|em|ul|ol|li|p|br)>)[^>]*>/gi, "")
+    .replace(/(<br>\s*){3,}/g, "<br><br>")
+    .trim();
+  return t.length > 30 ? t : null;
+}
+
+function productName(gi: any, brand: string): string {
+  const strip = (x: string) => (x.toLowerCase().startsWith(brand.toLowerCase() + " ") ? x.slice(brand.length + 1) : x).trim();
+  let n = strip(gi.ProductNameInfo?.ProductLocalName?.Value || gi.ProductName || gi.ProductNameInfo?.ProductIntName || "");
+  const parts = String(gi.SummaryDescription?.ShortSummaryDescription ?? "").split(",").map((x: string) => x.trim());
+  // Korte navn («990 PRO») får med første nøkkelegenskap («2 TB»).
+  if (n.length < 12 && parts[1] && parts[1].length <= 10 && !n.includes(parts[1])) n = `${n} ${parts[1]}`;
+  if (!n || /^[A-Z0-9.\-_/]+$/.test(n)) n = strip(gi.TitleInfo?.GeneratedIntTitle || gi.Title || n);
+  if (n.length > 90) n = n.slice(0, 90).replace(/[\s,;-]+\S*$/, "");
+  return niceCase(n);
+}
+
+export async function fetchSheet(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null; icecatId?: number | null }, lang = "NO"): Promise<Sheet | null> {
+  const base = `https://live.icecat.biz/api?lang=${lang}&shopname=${encodeURIComponent(shop)}&content=GeneralInfo,Image,Gallery,FeaturesGroups`;
   const urls: string[] = [];
+  if (q.icecatId) urls.push(`${base}&icecat_id=${q.icecatId}`);
   if (q.ean) urls.push(`${base}&GTIN=${encodeURIComponent(q.ean)}`);
   if (q.brand && q.mpn) urls.push(`${base}&Brand=${encodeURIComponent(q.brand)}&ProductCode=${encodeURIComponent(q.mpn)}`);
   for (const url of urls) {
-    const r = await fetch(url, { headers: { Accept: "application/json" } });
-    if (r.status === 404 || r.status === 403) continue;
+    const r = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (r.status === 404 || r.status === 403 || r.status === 400) continue;
     if (!r.ok) throw new Error(`Icecat: HTTP ${r.status}`);
     const d = (await r.json())?.data;
-    if (!d?.GeneralInfo) continue;
-    const gi = d.GeneralInfo;
+    const gi = d?.GeneralInfo;
+    if (!gi) continue;
+    const brand = String(gi.BrandInfo?.BrandName || gi.Brand || "").trim();
     const pick = (x: any) => x?.Pic500x500 || x?.HighPic || x?.Pic || null;
-    const main = pick(d.Image);
     const gallery = ((d.Gallery ?? []) as any[])
       .filter((g) => g.IsPrivate !== "1" && (g.Type ?? "ProductImage") === "ProductImage")
       .sort((a, b) => +a.No - +b.No)
       .map((g) => g.Pic500x500 || g.Pic)
       .filter(Boolean)
-      .slice(0, 8);
+      .slice(0, 10) as string[];
+    const features: Sheet["features"] = [];
+    const featureIds: Record<string, string> = {};
+    for (const grp of (d.FeaturesGroups ?? []) as any[]) {
+      const rows: [string, string][] = [];
+      for (const f of grp.Features ?? []) {
+        const name = f.Feature?.Name?.Value, val = f.PresentationValue ?? f.Value;
+        if (f.Feature?.ID) featureIds[f.Feature.ID] = String(f.RawValue ?? f.Value ?? "");
+        if (!name || val === undefined || val === "") continue;
+        rows.push([name, val === "Y" ? "Ja" : val === "N" ? "Nei" : String(val)]);
+      }
+      if (rows.length) features.push([grp.FeatureGroup?.Name?.Value ?? "Annet", rows]);
+    }
+    const short = String(gi.SummaryDescription?.ShortSummaryDescription ?? "");
+    const subParts = short.split(",").map((x) => x.trim()).slice(1, 4).filter((x) => x.length < 28);
+    const gtin = ((gi.GTIN ?? []) as string[]).find((g) => g.length === 13) ?? (gi.GTIN ?? [])[0] ?? q.ean ?? null;
+    const family = [gi.ProductFamily?.Value, gi.ProductSeries?.Value].filter(Boolean).join(" ") || null;
+    const text = `${gi.Title} ${family ?? ""} ${gi.ProductName} ${gi.TitleInfo?.GeneratedIntTitle ?? ""}`;
     return {
-      icecatId: Number(gi.IcecatId) || null,
-      image: main ?? gallery[0] ?? null,
+      icecatId: Number(gi.IcecatId),
+      catId: Number(gi.Category?.CategoryID ?? 0),
+      brand,
+      name: productName(gi, brand),
+      ean: gtin,
+      mpn: gi.BrandPartCode || q.mpn || null,
+      image: pick(d.Image) ?? gallery[0] ?? null,
       gallery,
-      summary: gi.SummaryDescription?.LongSummaryDescription || gi.SummaryDescription?.ShortSummaryDescription || null,
+      summary: gi.SummaryDescription?.LongSummaryDescription || short || null,
+      sub: subParts.length ? subParts.join(" · ") : null,
+      highlights: ((gi.BulletPoints?.Values?.length ? gi.BulletPoints.Values : gi.GeneratedBulletPoints?.Values) ?? []).filter((x: string) => x && !x.endsWith(":")).slice(0, 8),
+      description: cleanHtml(gi.Description?.LongDesc),
+      features,
+      featureIds,
+      gaming: GAMING.test(text),
+      family,
     };
   }
   return null;
 }
 
-/** Beriker produkter som ikke er sjekket mot Icecat ennå. Egne opplastede bilder overskrives aldri. */
+/** Bakoverkompatibel enkel oppslagsfunksjon (brukes av berikelsen av feed-produkter). */
+export async function icecatLookup(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null }) {
+  return fetchSheet(shop, q);
+}
+
+/** Nøkkeltall i våre kategorier fra Icecats feature-ID-er (språkuavhengige). */
+const SPECMAP: Record<string, Record<string, [string, (v: string) => unknown]>> = {
+  lagring: { "5586": ["cap", (v) => Math.round((+v / 1000) * 10) / 10], "1644": ["read", (v) => +v], "21": ["gen", (v) => v.replace("PCI Express", "PCIe")] },
+};
+function mapSpecs(cat: string, s: Sheet): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [fid, [key, fn]] of Object.entries(SPECMAP[cat] ?? {})) {
+    const v = s.featureIds[fid];
+    if (v !== undefined && v !== "") {
+      const x = fn(v);
+      if (x !== null && x !== "" && !(typeof x === "number" && !Number.isFinite(x))) out[key] = x;
+    }
+  }
+  return out;
+}
+
+/** Lagrer hele databladet (spesifikasjoner, punktliste, beskrivelse) som JSON i Storage; produktsiden leser det derfra. */
+async function storeSheet(db: SupabaseClient, s: Sheet) {
+  const body = JSON.stringify({ features: s.features, highlights: s.highlights, description: s.description });
+  const { error } = await db.storage.from("bilder").upload(`icecat/${s.icecatId}.json`, new Blob([body], { type: "application/json" }), { upsert: true, contentType: "application/json", cacheControl: "86400" });
+  if (error) throw new Error("Storage: " + error.message);
+}
+
+/** Oppretter eller oppdaterer et produkt fra et Icecat-datablad. Returnerer status. */
+export async function upsertFromSheet(db: SupabaseClient, s: Sheet, forcedCat?: string): Promise<"created" | "updated" | "skipped"> {
+  const map = CATMAP[s.catId];
+  const cat = forcedCat ?? map?.cat;
+  if (!cat || !s.image || !s.brand) return "skipped";
+  if (!forcedCat && map?.gamingOnly && !s.gaming) return "skipped";
+  await storeSheet(db, s);
+  const specs = { ...mapSpecs(cat, s), ...(s.sub ? { _sub: s.sub } : {}) };
+  const row = {
+    name: s.name, brand: s.brand, category_id: cat, ean: s.ean, mpn: s.mpn, image_url: s.image, image_source: "icecat", gallery: s.gallery,
+    summary: s.summary, icecat_id: s.icecatId, icecat_checked_at: new Date().toISOString(), specs, updated_at: new Date().toISOString(),
+  };
+  const { data: existing } = await db.from("products").select("id,image_source").or(`icecat_id.eq.${s.icecatId}${s.ean ? `,ean.eq.${s.ean}` : ""}`).limit(1).maybeSingle();
+  if (existing) {
+    const upd: Record<string, unknown> = { ...row };
+    if (existing.image_source === "manual") { delete upd.image_url; delete upd.image_source; }
+    delete upd.name; delete upd.category_id; // egne endringer av navn/kategori beholdes
+    const { error } = await db.from("products").update(upd).eq("id", existing.id);
+    if (error) throw error;
+    return "updated";
+  }
+  const slug = `${slugify(`${s.brand} ${s.name}`).slice(0, 80).replace(/-+$/, "")}-${(s.icecatId % 1e6).toString(36)}`;
+  const { error } = await db.from("products").insert({ ...row, slug, active: true });
+  if (error) { if (error.code === "23505") return "skipped"; throw error; }
+  return "created";
+}
+
+/** Importerer en liste med strekkoder (eller «merke|kode»). Stopper i god tid før tidsgrensen. */
+export async function importList(db: SupabaseClient, items: { ean?: string; brand?: string; mpn?: string; cat?: string }[], budgetMs = 240_000) {
+  const shop = process.env.ICECAT_SHOPNAME;
+  if (!shop) throw new Error("ICECAT_SHOPNAME mangler");
+  const t0 = Date.now();
+  const res = { created: 0, updated: 0, skipped: 0, notFound: 0, errors: [] as string[], done: 0 };
+  for (const it of items) {
+    if (Date.now() - t0 > budgetMs) break;
+    try {
+      const s = await fetchSheet(shop, it);
+      if (!s) res.notFound++;
+      else res[await upsertFromSheet(db, s, it.cat)]++;
+    } catch (e) {
+      res.errors.push(`${it.ean ?? it.mpn}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    res.done++;
+  }
+  return res;
+}
+
+/** Beriker produkter (f.eks. fra butikkfeeder) som ikke er sjekket mot Icecat ennå. Egne opplastede bilder overskrives aldri. */
 export async function enrichFromIcecat(db: SupabaseClient, limit = 120) {
   const shop = process.env.ICECAT_SHOPNAME;
   if (!shop) return { skipped: "ICECAT_SHOPNAME mangler", checked: 0, found: 0 };
-  const { data, error } = await db
-    .from("products")
-    .select("id,ean,brand,mpn,image_source")
-    .is("icecat_checked_at", null)
-    .or("ean.not.is.null,mpn.not.is.null")
-    .limit(limit);
+  const { data, error } = await db.from("products").select("id,ean,brand,mpn,category_id").is("icecat_checked_at", null).or("ean.not.is.null,mpn.not.is.null").limit(limit);
   if (error) throw error;
   let found = 0;
-  const started = Date.now();
+  const t0 = Date.now();
   for (const p of data ?? []) {
-    if (Date.now() - started > 200_000) break; // god margin til tidsgrensen på 300 s
-    let hit: Awaited<ReturnType<typeof icecatLookup>> = null;
+    if (Date.now() - t0 > 200_000) break;
+    let s: Sheet | null = null;
     try {
-      hit = await icecatLookup(shop, p);
+      s = await fetchSheet(shop, p);
     } catch {
       continue; // midlertidig feil: prøves igjen neste natt
     }
-    const upd: Record<string, unknown> = { icecat_checked_at: new Date().toISOString() };
-    if (hit) {
+    if (s) {
       found++;
-      upd.icecat_id = hit.icecatId;
-      upd.gallery = hit.gallery;
-      upd.summary = hit.summary;
-      if (hit.image && p.image_source !== "manual") {
-        upd.image_url = hit.image;
-        upd.image_source = "icecat";
-      }
+      await upsertFromSheet(db, s, p.category_id);
+    } else {
+      await db.from("products").update({ icecat_checked_at: new Date().toISOString() }).eq("id", p.id);
     }
-    const { error: ue } = await db.from("products").update(upd).eq("id", p.id);
-    if (ue) throw ue;
-    await new Promise((r) => setTimeout(r, 150));
   }
   return { checked: data?.length ?? 0, found };
 }

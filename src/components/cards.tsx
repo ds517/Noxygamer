@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { CATICON } from "@/lib/art";
-import { chg, fmtRelease, kr } from "@/lib/calc";
+import { chg, fmtRelease, kr, pkr } from "@/lib/calc";
 import type { Article, Game, Product } from "@/lib/types";
 import { useStore } from "@/components/store";
 import { Cover, Ico, ProductImage } from "@/components/svg";
@@ -74,9 +74,9 @@ export function ProductCard({ p, catName }: { p: Product; catName: string }) {
       </Link>
       <div className="sm mute">{p.brand} · {catName}</div>
       <h3><Link href={href}>{p.name}</Link></h3>
-      <div className="stars sm"><Ico n="star" />{p.idx.toFixed(1)} <span className="mute" style={{ fontWeight: 500 }}>indeks</span></div>
+      {p.idx > 0 ? <div className="stars sm"><Ico n="star" />{p.idx.toFixed(1)} <span className="mute" style={{ fontWeight: 500 }}>indeks</span></div> : <div className="sm mute">{p.sub ?? "\u00a0"}</div>}
       <div className="row">
-        <span className="price">{kr(p.price)}</span>
+        <span className={"price" + (p.price > 0 ? "" : " soon")}>{pkr(p.price)}</span>
         {c !== 0 && <span className={"pchg" + (c > 0 ? " rise" : "")}>{c > 0 ? "+" : ""}{c} %</span>}
       </div>
       <div className="row">

@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { categoryNames, icecatAuth } from "@/lib/sync/icecat-files";
+import { fetchSheet, importList } from "@/lib/sync/icecat";
+import { serviceClient } from "@/lib/sync/run";
+import { revalidatePath } from "next/cache";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -27,6 +30,23 @@ export async function GET(req: Request) {
       const names = await categoryNames();
       const re = new RegExp(u.searchParams.get("q") ?? "graphics|processor|solid|monitor|headphone|headset|keyboard|mice|mouse|notebook|workstation|console|controller|gamepad|joystick|chair|desk|steering", "i");
       return Response.json({ total: names.size, hits: [...names].filter(([, n]) => re.test(n)).sort((a, b) => a[0] - b[0]) });
+    }
+    if (what === "sample") {
+      const out = [];
+      for (const ean of (u.searchParams.get("e") ?? "").split(",").filter(Boolean)) {
+        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { ean }, u.searchParams.get("lang") ?? "EN");
+        if (!sh) { out.push({ ean, found: false }); continue; }
+        const names: Record<string, string> = {};
+        // Feature-ID -> navn (fra EN-databladet) for å bygge spesifikasjonskart.
+        out.push({ ean, cat: sh.catId, brand: sh.brand, name: sh.name, sub: sh.sub, gaming: sh.gaming, img: sh.image, gallery: sh.gallery.length, hl: sh.highlights.slice(0, 3), ids: sh.featureIds, groups: sh.features.map(([g, r]) => [g, r.map(([n, v]) => `${n}=${v}`).join(" | ")]), names });
+      }
+      return Response.json(out);
+    }
+    if (what === "import") {
+      const items = (u.searchParams.get("e") ?? "").split(",").filter(Boolean).map((x) => { const [ean, cat] = x.split(":"); return { ean, cat: cat || undefined }; });
+      const r = await importList(serviceClient(), items);
+      revalidatePath("/", "layout");
+      return Response.json(r);
     }
     return Response.json({ error: "ukjent handling" }, { status: 400 });
   } catch (e) {

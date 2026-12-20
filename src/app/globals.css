@@ -445,3 +445,20 @@ table.atable th{width:auto}
 .aprod{border-top:1px solid var(--line)}
 .aprod summary{display:flex;gap:12px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
 .aprod summary::-webkit-details-marker{display:none}
+
+/* Produkter uten pris og Icecat-innhold */
+.price.soon{font-size:14px;color:var(--mute);font-weight:700}
+.soonbox{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;background:var(--bg2,#f3f5fb);border:1px solid var(--line);margin:14px 0 6px}
+.soonbox b{font-size:20px;font-family:Manrope,Inter,sans-serif}
+:root[data-theme=dark] .soonbox{background:#141d3a}
+ul.hl{list-style:none;padding:0;margin:12px 0 4px;display:grid;gap:6px}
+ul.hl li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:1px}
+.lead2{font-size:16px;line-height:1.65;margin:0 0 10px}
+.pdesc{font-size:15px;line-height:1.7;color:var(--ink2,inherit)}
+.fgroups{columns:2 380px;column-gap:24px}
+.fgroup{break-inside:avoid;margin-bottom:18px}
+.fgroup h3{font-size:15px;margin:0 0 6px;color:var(--red)}
+.fgroup table.spec th{width:50%;font-weight:500}
+.fgroup table.spec td,.fgroup table.spec th{padding:7px 8px;font-size:14px}
+.pc .art img.pimg{max-height:150px;object-fit:contain}
