@@ -33,7 +33,7 @@ const QUEUE = "system/icecat-queue.json";
 type Item = { id: number; cat: string; added: string; key?: string };
 
 
-export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number } = {}) {
+export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number; all?: boolean } = {}) {
   const peek: string[] = [];
   const t0 = Date.now();
   const file = opts.file ?? "EN/on_market.index.csv.gz";
@@ -67,7 +67,7 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     buckets.set(c.cat, list);
   }
   const { data: have } = await db.from("products").select("icecat_id").not("icecat_id", "is", null).limit(20000);
-  const known = new Set((have ?? []).map((x) => x.icecat_id));
+  const known = new Set(opts.all ? [] : (have ?? []).map((x) => x.icecat_id));
   const queue: Item[] = [];
   const perCat: Record<string, number> = {};
   for (const [cat, list] of buckets) {
