@@ -49,12 +49,12 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     const f = line.split("\t");
     const c = CAT_IDS[+f[col.catid]];
     if (!c) continue;
-    if (opts.peek && +f[col.catid] === opts.peek && peek.length < 25) peek.push([f[col.model_name], f[col.prod_id], f[col.country_market], f[col.date_added], f[col.quality], f[col.m_supplier_name]].join(" | "));
     if (col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
     if ((f[col.quality] ?? "").toUpperCase() === "NOEDITOR") continue;
     const added = (f[col.date_added] || f[col.updated] || "").replace(/\D/g, "");
     if (added && added.slice(0, 4) < since) continue;
     const nm = `${f[col.model_name] ?? ""} ${f[col.prod_id] ?? ""}`;
+    if (opts.peek && +f[col.catid] === opts.peek && peek.length < 40) peek.push([f[col.model_name], f[col.prod_id], f[col.supplier_id], f[col.date_added]].join(" | "));
     if (c.gaming && !GAMING_NAME.test(nm)) continue;
     if ((c.must && !c.must.test(nm)) || (c.not && c.not.test(nm))) continue;
     const list = buckets.get(c.cat) ?? [];
