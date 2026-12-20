@@ -110,17 +110,18 @@ async function igdb(auth: { id: string; token: string }, body: string): Promise<
 }
 
 export async function syncIgdb() {
+  const started = new Date(Date.now() - 1000).toISOString();
   const auth = await igdbToken();
   const db = serviceClient();
   const now = Math.floor(Date.now() / 1000);
   const fields = "fields name,slug,summary,first_release_date,platforms,genres.name,themes.name,game_modes,cover.image_id,screenshots.image_id,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,age_ratings.organization,age_ratings.rating_category,hypes,total_rating_count;";
   const sets = [
     // Kommende spill med oppmerksomhet.
-    `${fields} where first_release_date > ${now} & first_release_date < ${now + 400 * 86400} & hypes > 5 & platforms = (6,48,167,49,169,130,508); sort first_release_date asc; limit 300;`,
+    `${fields} where first_release_date > ${now} & first_release_date < ${now + 400 * 86400} & hypes > 10 & themes != (42) & platforms = (6,48,167,49,169,130,508); sort first_release_date asc; limit 300;`,
     // Populære spill utgitt siste år.
-    `${fields} where first_release_date > ${now - 365 * 86400} & first_release_date <= ${now} & total_rating_count > 20; sort total_rating_count desc; limit 300;`,
+    `${fields} where first_release_date > ${now - 365 * 86400} & first_release_date <= ${now} & total_rating_count > 20 & themes != (42); sort total_rating_count desc; limit 300;`,
     // Populære klassikere.
-    `${fields} where total_rating_count > 1500; sort total_rating_count desc; limit 300;`,
+    `${fields} where total_rating_count > 1500 & themes != (42); sort total_rating_count desc; limit 300;`,
   ];
   const all = new Map<number, any>();
   for (const q of sets) for (const g of await igdb(auth, q)) all.set(g.id, g);
@@ -154,5 +155,9 @@ export async function syncIgdb() {
     const { error } = await db.from("games").upsert(part, { onConflict: "igdb_id" });
     if (error) throw error;
   }
+  // IGDB-spill som ikke kom med i denne hentingen (filtrert innhold, avlyst e.l.) fjernes. Egne spill uten igdb_id røres ikke.
+  if (rows.length < 50) throw new Error(`Uventet få spill fra IGDB (${rows.length}); sletter ingenting`);
+  const { error: de } = await db.from("games").delete().not("igdb_id", "is", null).lt("updated_at", started);
+  if (de) throw de;
   return { games: rows.length };
 }

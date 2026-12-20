@@ -2,20 +2,21 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CATICON } from "@/lib/art";
-import { daysUntil, fdate, kr, MON, nf, pd } from "@/lib/calc";
+import { daysUntil, exactDate, fdate, fmtRelease, kr, MON, nf, pd } from "@/lib/calc";
 import type { Poll, Product, Setup, Upcoming } from "@/lib/types";
 import { FollowButton, ProductCard } from "@/components/cards";
 import { useStore } from "@/components/store";
 import { Art, Demo, Ico } from "@/components/svg";
 
 export function UpRow({ u }: { u: Upcoming }) {
+  const exact = exactDate(u.date);
   const d = daysUntil(u.date);
   const dt = pd(u.date);
   return (
     <div className="up">
       {u.cover ?   <img className="ucov" src={u.cover} alt="" loading="lazy" /> : <div className="ud"><b>{dt.getDate()}</b><span>{MON[dt.getMonth()]}</span></div>}
-      <div><h4>{u.slug ? <Link href={`/spill/${u.slug}`}>{u.name}</Link> : u.name}</h4>{u.cover && <div className="sm mute">{fdate(u.date)}</div>}<div className="sm mute">{u.plat.join(" · ")}</div></div>
-      <div className="sm cd">{d > 0 ? `om ${d} dager` : d === 0 ? "i dag" : "utgitt"}</div>
+      <div><h4>{u.slug ? <Link href={`/spill/${u.slug}`}>{u.name}</Link> : u.name}</h4>{u.cover && <div className="sm mute">{fmtRelease(u.date)}</div>}<div className="sm mute">{u.plat.join(" · ")}</div></div>
+      <div className="sm cd">{!exact ? "Dato ikke satt" : d > 0 ? `om ${d} dager` : d === 0 ? "i dag" : "utgitt"}</div>
       <FollowButton name={u.name} />
     </div>
   );

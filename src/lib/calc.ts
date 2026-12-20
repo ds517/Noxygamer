@@ -105,3 +105,21 @@ export function fmtSpec(v: unknown, unit: string, dir: number): string {
 export const chg = (p: { price: number; prev: number | null }) => (p.prev ? Math.round(((p.price - p.prev) / p.prev) * 100) : 0);
 /** Tilbud: faktisk prisfall på minst 8 % mot forrige pris. */
 export const dealP = (p: { price: number; prev: number | null }) => chg(p) <= -8;
+
+/**
+ * IGDB bruker siste dag i perioden når bare året eller kvartalet er kjent (31.12 = bare år, 31.03/30.06/30.09 = kvartal).
+ * Returnerer hvor presis datoen er, så vi ikke viser en oppdiktet dag.
+ */
+export function precision(iso: string): "day" | "quarter" | "year" {
+  const md = iso.slice(5, 10);
+  if (md === "12-31") return "year";
+  if (md === "03-31" || md === "06-30" || md === "09-30") return "quarter";
+  return "day";
+}
+export function fmtRelease(iso: string): string {
+  const p = precision(iso), y = iso.slice(0, 4);
+  if (p === "year") return y;
+  if (p === "quarter") return `Q${Math.ceil(Number(iso.slice(5, 7)) / 3)} ${y}`;
+  return fdate(iso);
+}
+export const exactDate = (iso: string) => precision(iso) === "day";

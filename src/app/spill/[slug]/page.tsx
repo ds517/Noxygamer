@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fdate, kr } from "@/lib/calc";
+import { fmtRelease, kr } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
 import { Crumbs } from "@/components/blocks";
 import { FavButton, GameCard, RateStars, ShareButton } from "@/components/cards";
@@ -41,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             <tr><th>Utvikler</th><td>{g.dev}</td></tr><tr><th>Utgiver</th><td>{g.pub}</td></tr><tr><th>Utgitt</th><td>{g.year || "Ikke fastsatt"}</td></tr>
             <tr><th>Sjangre</th><td>{g.genres.join(", ")}</td></tr><tr><th>Flerspiller</th><td>{g.mp ? "Ja" : "Nei"}</td></tr><tr><th>Gratis å spille</th><td>{g.f2p ? "Ja" : "Nei"}</td></tr>
             <tr><th>Aldersgrense</th><td>{g.pegi ? "PEGI " + g.pegi : "Ikke registrert ennå"}</td></tr>
-            {g.release && <tr><th>Utgivelsesdato</th><td>{fdate(g.release)}</td></tr>}
+            {g.release && <tr><th>Utgivelsesdato</th><td>{fmtRelease(g.release)}</td></tr>}
             {g.f2p ? <tr><th>Pris</th><td>Gratis</td></tr> : g.price != null ? <tr><th>Pris</th><td>{kr(g.price)} {!c.live.games && <Demo />}</td></tr> : null}
           </tbody></table>
         </div>

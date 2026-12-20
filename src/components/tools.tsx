@@ -59,8 +59,8 @@ export function GameBrowser({ games }: { games: Game[] }) {
   const isUp = (g: Game) => !!g.release && g.release > todayIso;
   const q = f.q.toLowerCase();
   const list = games
-    .filter((g) => (!f.plat || g.plat.includes(f.plat)) && (!f.genre || g.genres.includes(f.genre)) && (!f.mp || g.mp) && (!f.f2p || g.f2p) && (!f.up || isUp(g)) && (!q || `${g.name} ${g.dev}`.toLowerCase().includes(q)))
-    .sort((a, b) => (f.sort === "old" ? a.year - b.year : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "lo" ? (a.price ?? 1e9) - (b.price ?? 1e9) : (b.release ?? String(b.year)).localeCompare(a.release ?? String(a.year))));
+    .filter((g) => (!f.plat || g.plat.includes(f.plat)) && (!f.genre || g.genres.includes(f.genre)) && (!f.mp || g.mp) && (!f.f2p || g.f2p) && (f.up ? isUp(g) : !isUp(g)) && (!q || `${g.name} ${g.dev}`.toLowerCase().includes(q)))
+    .sort((a, b) => f.up ? (a.release ?? "").localeCompare(b.release ?? "") : (f.sort === "old" ? a.year - b.year : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "lo" ? (a.price ?? 1e9) - (b.price ?? 1e9) : (b.release ?? String(b.year)).localeCompare(a.release ?? String(a.year))));
   return (
     <>
       <div className="panel gfil">

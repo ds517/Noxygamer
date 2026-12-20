@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { daysUntil } from "@/lib/calc";
+import { exactDate, daysUntil } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
 import { Crumbs } from "@/components/blocks";
 import { Demo, Ico } from "@/components/svg";
@@ -23,7 +23,7 @@ export default async function Page() {
       <Suspense fallback={<div className="empty">Laster spill …</div>}><GameBrowser games={c.games} /></Suspense>
       <section className="panel" style={{ marginTop: 24 }}>
         <div className="ph"><h2><Ico n="cal" />Kommer snart</h2><Link className="more" href="/kalender">Hele kalenderen <Ico n="arrow" /></Link></div>
-        <div className="uplist two">{c.upcoming.filter((u) => daysUntil(u.date) >= 0).slice(0, 6).map((u) => <UpRow key={u.name + u.date} u={u} />)}</div>
+        <div className="uplist two">{c.upcoming.filter((u) => daysUntil(u.date) >= 0 && exactDate(u.date)).slice(0, 6).map((u) => <UpRow key={u.name + u.date} u={u} />)}</div>
       </section>
       <p className="sm mute">{c.live.games ? <>Spilldata og bilder fra <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>.</> : <><Demo /> Spillpriser er eksempler.</>}</p>
     </div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CATICON, art } from "@/lib/art";
-import { chg, daysUntil, dealP, demoHistory, fdate, kr } from "@/lib/calc";
+import { chg, exactDate, daysUntil, dealP, demoHistory, fdate, kr } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
 import type { Catalog, Product } from "@/lib/types";
 import { ArticleArt, PcbCard, QuizCard, Spark } from "@/components/blocks";
@@ -35,7 +35,7 @@ export default async function Home() {
 
   const curated = ["p12", "p52", "p35", "p31", "p13", "p42", "p56", "p18", "p2", "p38", "p48", "p58"].map((id) => c.products.find((p) => p.id === id)).filter(Boolean) as Product[];
   const popular = curated.length >= 8 ? curated : [...c.products].sort((a, b) => b.idx - a.idx).slice(0, 12);
-  const up = c.upcoming.filter((u) => daysUntil(u.date) >= 0).slice(0, 4);
+  const up = c.upcoming.filter((u) => daysUntil(u.date) >= 0 && exactDate(u.date)).slice(0, 4);
   const deals = c.products.filter(dealP).sort((a, b) => chg(a) - chg(b)).slice(0, 4);
   const latest = a5 ?? c.articles[0];
 
