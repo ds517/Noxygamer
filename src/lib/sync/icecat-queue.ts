@@ -30,14 +30,14 @@ const GAMING_NAME = /gaming|gamer|e-?sport|\brog\b|strix|\btuf\b|aorus|predator|
 const PER_CAT = Number(process.env.ICECAT_PER_CATEGORY || 150);
 const QUEUE = "system/icecat-queue.json";
 
-type Item = { id: number; cat: string; added: string };
+type Item = { id: number; cat: string; added: string; key?: string };
 
 
 export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number } = {}) {
   const peek: string[] = [];
   const t0 = Date.now();
   const file = opts.file ?? "EN/on_market.index.csv.gz";
-  const country = (opts.country ?? "NO").toUpperCase();
+  const country = (opts.country ?? "ALL").toUpperCase(); // «ALL»: alle markeder (mange gamingprodukter mangler norsk distributørinfo)
   const since = (opts.since ?? String(new Date().getFullYear() - 2)).replace(/\D/g, "");
   const buckets = new Map<string, Item[]>();
   let header: string[] | null = null, rows = 0, kept = 0;
@@ -49,7 +49,7 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     const f = line.split("\t");
     const c = CAT_IDS[+f[col.catid]];
     if (!c) continue;
-    if (col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
+    if (country !== "ALL" && col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
     if ((f[col.quality] ?? "").toUpperCase() === "NOEDITOR") continue;
     const added = (f[col.date_added] || f[col.updated] || "").replace(/\D/g, "");
     if (added && added.slice(0, 4) < since) continue;
@@ -58,10 +58,12 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     if (c.gaming && !GAMING_NAME.test(nm)) continue;
     if ((c.must && !c.must.test(nm)) || (c.not && c.not.test(nm))) continue;
     const list = buckets.get(c.cat) ?? [];
-    list.push({ id: +f[col.product_id], cat: c.cat, added });
+    // Samme modell finnes ofte i mange varianter (land, konfigurasjoner). Én per merke + modellnavn gir et bredere utvalg.
+    const key = `${f[col.supplier_id]}|${(f[col.model_name] ?? "").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    list.push({ id: +f[col.product_id], cat: c.cat, added, key });
     kept++;
     // Hold minnet nede: behold bare de nyeste per kategori.
-    if (list.length > PER_CAT * 4) { list.sort((a, b) => b.added.localeCompare(a.added)); list.length = PER_CAT * 2; }
+    if (list.length > PER_CAT * 40) { list.sort((a, b) => b.added.localeCompare(a.added)); list.length = PER_CAT * 20; }
     buckets.set(c.cat, list);
   }
   const { data: have } = await db.from("products").select("icecat_id").not("icecat_id", "is", null).limit(20000);
@@ -69,9 +71,11 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
   const queue: Item[] = [];
   const perCat: Record<string, number> = {};
   for (const [cat, list] of buckets) {
-    const uniq = [...new Map(list.map((x) => [x.id, x])).values()].sort((a, b) => b.added.localeCompare(a.added)).slice(0, PER_CAT);
+    const sorted = list.sort((a, b) => b.added.localeCompare(a.added));
+    const seen = new Set<string>();
+    const uniq = sorted.filter((x) => { const k = x.key && !x.key.endsWith("|") ? x.key : String(x.id); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, PER_CAT);
     perCat[cat] = uniq.length;
-    queue.push(...uniq.filter((x) => !known.has(x.id)));
+    queue.push(...uniq.filter((x) => !known.has(x.id)).map(({ id, cat, added }) => ({ id, cat, added })));
   }
   // Fordel køen jevnt på kategoriene, så alle kategorier fylles samtidig.
   const byCat = new Map<string, Item[]>();
