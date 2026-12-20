@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { categoryNames, gzLines } from "@/lib/sync/icecat-files";
+import { gzLines } from "@/lib/sync/icecat-files";
 import { fetchSheet, upsertFromSheet } from "@/lib/sync/icecat";
 
 /**
@@ -8,41 +8,36 @@ import { fetchSheet, upsertFromSheet } from "@/lib/sync/icecat";
  * og importerer dem gradvis via Live API (bilder, galleri, beskrivelse og spesifikasjoner).
  */
 
-// Icecat-kategorinavn (engelsk) -> vår kategori. «gaming» = krever gaming-navn i modellnavnet.
-const CAT_RULES: [RegExp, string, boolean][] = [
-  [/^graphics cards$/i, "skjermkort", false],
-  [/^processors$/i, "prosessorer", false],
-  [/^internal solid state drives$/i, "lagring", false],
-  [/^(computer )?monitors$/i, "skjermer", true],
-  [/^headphones (&|and) headsets$/i, "headset", true],
-  [/^keyboards$/i, "tastatur", true],
-  [/^mice$/i, "mus", true],
-  [/^notebooks$/i, "gaming-laptop", true],
-  [/^pcs\/workstations$/i, "gaming-pc", true],
-  [/^(portable )?game consoles$/i, "konsoller", false],
-  [/^gaming controllers$|^gamepads$|^joysticks$/i, "kontrollere", false],
-  [/gaming chairs|video game chairs/i, "gamingstoler", false],
-  [/gaming desks/i, "gamingbord", false],
-];
+// Icecat-kategori-ID -> vår kategori, om modellnavnet må se ut som gaming, og et eventuelt ekstra navnefilter.
+export const CAT_IDS: Record<number, { cat: string; gaming: boolean; must?: RegExp; not?: RegExp }> = {
+  170: { cat: "skjermkort", gaming: false, must: /rtx|radeon|\brx\b|arc/i, not: /quadro|rtx ?a\d|rtx pro|firepro|radeon pro|workstation|\bgt ?\d{3,4}\b/i },
+  989: { cat: "prosessorer", gaming: false, must: /ryzen|core|\bi[3579]\b/i, not: /xeon|epyc|threadripper|celeron|pentium|athlon/i },
+  1563: { cat: "lagring", gaming: false },
+  222: { cat: "skjermer", gaming: true },
+  1637: { cat: "headset", gaming: true },
+  194: { cat: "tastatur", gaming: true },
+  195: { cat: "mus", gaming: true },
+  151: { cat: "gaming-laptop", gaming: true },
+  153: { cat: "gaming-pc", gaming: true },
+  1060: { cat: "konsoller", gaming: false },
+  2837: { cat: "konsoller", gaming: false },
+  193: { cat: "kontrollere", gaming: false },
+  4554: { cat: "gamingstoler", gaming: false },
+  1212: { cat: "gamingbord", gaming: true },
+  5637: { cat: "gamingbord", gaming: true },
+};
 const GAMING_NAME = /gaming|gamer|e-?sport|\brog\b|strix|\btuf\b|aorus|predator|nitro|legion|\bloq\b|\bomen\b|victus|alienware|hyperx|katana|raider|titan|stealth|cyborg|crosshair|odyssey|ultragear|pulsefire|\bcloud\b|alloy|\bmag\b|\bmpg\b|\bmeg\b|sword|vector|pulse|helios|aero|ally|deck/i;
 const PER_CAT = Number(process.env.ICECAT_PER_CATEGORY || 150);
 const QUEUE = "system/icecat-queue.json";
 
 type Item = { id: number; cat: string; added: string };
 
-export async function resolveCategories() {
-  const names = await categoryNames();
-  const map = new Map<number, { cat: string; gaming: boolean; name: string }>();
-  for (const [id, name] of names) for (const [re, cat, gaming] of CAT_RULES) if (re.test(name.trim())) map.set(id, { cat, gaming, name });
-  return map;
-}
 
 export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string } = {}) {
   const t0 = Date.now();
-  const cats = await resolveCategories();
   const file = opts.file ?? "EN/on_market.index.csv.gz";
   const country = (opts.country ?? "NO").toUpperCase();
-  const since = (opts.since ?? String(new Date().getFullYear() - 3)).replace(/\D/g, "");
+  const since = (opts.since ?? String(new Date().getFullYear() - 2)).replace(/\D/g, "");
   const buckets = new Map<string, Item[]>();
   let header: string[] | null = null, rows = 0, kept = 0;
   let col: Record<string, number> = {};
@@ -51,13 +46,15 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     rows++;
     if (Date.now() - t0 > 250_000) break;
     const f = line.split("\t");
-    const c = cats.get(+f[col.catid]);
+    const c = CAT_IDS[+f[col.catid]];
     if (!c) continue;
     if (col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
     if ((f[col.quality] ?? "").toUpperCase() === "NOEDITOR") continue;
     const added = (f[col.date_added] || f[col.updated] || "").replace(/\D/g, "");
     if (added && added.slice(0, 4) < since) continue;
-    if (c.gaming && !GAMING_NAME.test(`${f[col.model_name] ?? ""} ${f[col.prod_id] ?? ""}`)) continue;
+    const nm = `${f[col.model_name] ?? ""} ${f[col.prod_id] ?? ""}`;
+    if (c.gaming && !GAMING_NAME.test(nm)) continue;
+    if ((c.must && !c.must.test(nm)) || (c.not && c.not.test(nm))) continue;
     const list = buckets.get(c.cat) ?? [];
     list.push({ id: +f[col.product_id], cat: c.cat, added });
     kept++;
@@ -80,7 +77,7 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
   const mixed: Item[] = [];
   for (let i = 0; mixed.length < queue.length; i++) for (const l of byCat.values()) if (l[i]) mixed.push(l[i]);
   await saveQueue(db, mixed);
-  return { rows, kept, queued: mixed.length, perCat, categories: [...cats].map(([id, v]) => `${id}:${v.name}→${v.cat}`), seconds: Math.round((Date.now() - t0) / 1000), complete: Date.now() - t0 <= 250_000 };
+  return { rows, kept, queued: mixed.length, perCat, seconds: Math.round((Date.now() - t0) / 1000), complete: Date.now() - t0 <= 250_000 };
 }
 
 async function saveQueue(db: SupabaseClient, q: Item[]) {

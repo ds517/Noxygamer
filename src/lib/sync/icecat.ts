@@ -11,10 +11,10 @@ import { slugify } from "@/lib/slug";
 
 /** Icecat-kategori -> vår kategori. Generelle kategorier (mus, tastatur, skjermer …) krever i tillegg at produktet er laget for gaming. */
 export const CATMAP: Record<number, { cat: string; gamingOnly: boolean }> = {
-  170: { cat: "skjermkort", gamingOnly: false },
-  195: { cat: "mus", gamingOnly: true },
-  153: { cat: "gaming-pc", gamingOnly: true },
-  1563: { cat: "lagring", gamingOnly: false },
+  170: { cat: "skjermkort", gamingOnly: false }, 989: { cat: "prosessorer", gamingOnly: false }, 1563: { cat: "lagring", gamingOnly: false },
+  222: { cat: "skjermer", gamingOnly: true }, 1637: { cat: "headset", gamingOnly: true }, 194: { cat: "tastatur", gamingOnly: true }, 195: { cat: "mus", gamingOnly: true },
+  151: { cat: "gaming-laptop", gamingOnly: true }, 153: { cat: "gaming-pc", gamingOnly: true }, 1060: { cat: "konsoller", gamingOnly: false }, 2837: { cat: "konsoller", gamingOnly: false },
+  193: { cat: "kontrollere", gamingOnly: false }, 4554: { cat: "gamingstoler", gamingOnly: false }, 1212: { cat: "gamingbord", gamingOnly: true }, 5637: { cat: "gamingbord", gamingOnly: true },
 };
 const GAMING = /gaming|gamer|e-?sport|\brog\b|strix|\btuf\b|aorus|predator|nitro|legion|\bloq\b|\bomen\b|victus|alienware|hyperx|katana|raider|titan|stealth|cyborg|crosshair|odyssey|ultragear|pulsefire|\bcloud\b|alloy|spill/i;
 
@@ -196,6 +196,7 @@ export async function upsertFromSheet(db: SupabaseClient, s: Sheet, forcedCat?: 
   const cat = forcedCat ?? map?.cat;
   if (!cat || !s.image || !s.brand) return "skipped";
   if (!forcedCat && map?.gamingOnly && !s.gaming) return "skipped";
+  if (cat === "lagring" && !/nvme|m\.2/i.test(`${s.name} ${s.summary ?? ""}`)) return "skipped";
   await storeSheet(db, s);
   const specs = { ...mapSpecs(cat, s), ...(s.sub ? { _sub: s.sub } : {}) };
   const row = {
