@@ -1,0 +1,33 @@
+import { createHash } from "node:crypto";
+import { categoryNames, icecatAuth } from "@/lib/sync/icecat-files";
+
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+
+// Midlertidig vedlikeholdsadresse for oppsett av Icecat-importen. Beskyttet med engangsnøkkel (bare hashen ligger i koden).
+const HASH = "212ca73dc36fe5c4d541a5a6cfa86d92eb5768fedb09c843c6f17b9cbd64c93a";
+
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  if (createHash("sha256").update(u.searchParams.get("t") ?? "").digest("hex") !== HASH) return new Response("Ikke tilgang", { status: 401 });
+  const what = u.searchParams.get("do");
+  try {
+    if (what === "probe") {
+      const files = ["EN/on_market.index.csv.gz", "EN/files.index.csv.gz", "NO/on_market.index.csv.gz", "refs/CategoriesList.xml.gz"];
+      const sizes: Record<string, unknown> = {};
+      for (const f of files) {
+        const r = await fetch(`https://data.icecat.biz/export/freexml/${f}`, { method: "HEAD", headers: icecatAuth() });
+        sizes[f] = { status: r.status, bytes: r.headers.get("content-length") };
+      }
+      return Response.json({ sizes });
+    }
+    if (what === "cats") {
+      const names = await categoryNames();
+      const re = new RegExp(u.searchParams.get("q") ?? "graphics|processor|solid|monitor|headphone|headset|keyboard|mice|mouse|notebook|workstation|console|controller|gamepad|joystick|chair|desk|steering", "i");
+      return Response.json({ total: names.size, hits: [...names].filter(([, n]) => re.test(n)).sort((a, b) => a[0] - b[0]) });
+    }
+    return Response.json({ error: "ukjent handling" }, { status: 400 });
+  } catch (e) {
+    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+  }
+}
