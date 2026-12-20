@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { gzLines } from "@/lib/sync/icecat-files";
-import { ensureDataBucket, fetchSheet, upsertFromSheet } from "@/lib/sync/icecat";
+import { ensureDataBucket, fetchSheet, stripSku, upsertFromSheet } from "@/lib/sync/icecat";
 
 /**
  * Bygger en importkø av ekte gamingprodukter fra Open Icecat-indeksen (produkter i det norske markedet),
@@ -30,10 +30,10 @@ const GAMING_NAME = /gaming|gamer|e-?sport|\brog\b|strix|\btuf\b|aorus|predator|
 const PER_CAT = Number(process.env.ICECAT_PER_CATEGORY || 150);
 const QUEUE = "system/icecat-queue.json";
 
-type Item = { id: number; cat: string; added: string; key?: string };
+type Item = { id: number; cat: string; added: string; key?: string; nordic?: boolean };
 
 
-export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number; all?: boolean } = {}) {
+export async function scanIndex(db: SupabaseClient, opts: { file?: string; country?: string; since?: string; peek?: number; all?: boolean; prune?: boolean } = {}) {
   const peek: string[] = [];
   const t0 = Date.now();
   const file = opts.file ?? "EN/on_market.index.csv.gz";
@@ -59,8 +59,9 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     if ((c.must && !c.must.test(nm)) || (c.not && c.not.test(nm))) continue;
     const list = buckets.get(c.cat) ?? [];
     // Samme modell finnes ofte i mange varianter (land, konfigurasjoner). Én per merke + modellnavn gir et bredere utvalg.
-    const key = `${f[col.supplier_id]}|${(f[col.model_name] ?? "").toLowerCase().replace(/\s+/g, " ").trim()}`;
-    list.push({ id: +f[col.product_id], cat: c.cat, added, key });
+    const key = `${f[col.supplier_id]}|${stripSku(f[col.model_name] ?? "").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    const nordic = /^(NO|SE|DK|FI)$/i.test((f[col.country_market] ?? "").trim());
+    list.push({ id: +f[col.product_id], cat: c.cat, added, key, nordic });
     kept++;
     // Hold minnet nede: behold bare de nyeste per kategori.
     if (list.length > PER_CAT * 40) { list.sort((a, b) => b.added.localeCompare(a.added)); list.length = PER_CAT * 20; }
@@ -70,11 +71,14 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
   const known = new Set(opts.all ? [] : (have ?? []).map((x) => x.icecat_id));
   const queue: Item[] = [];
   const perCat: Record<string, number> = {};
+  const selected = new Set<number>();
   for (const [cat, list] of buckets) {
-    const sorted = list.sort((a, b) => b.added.localeCompare(a.added));
+    // Nyeste først; innen samme modell foretrekkes nordiske varianter (riktig tastatur, strømplugg osv.).
+    const sorted = list.sort((a, b) => b.added.slice(0, 6).localeCompare(a.added.slice(0, 6)) || Number(!!b.nordic) - Number(!!a.nordic) || b.added.localeCompare(a.added));
     const seen = new Set<string>();
     const uniq = sorted.filter((x) => { const k = x.key && !x.key.endsWith("|") ? x.key : String(x.id); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, PER_CAT);
     perCat[cat] = uniq.length;
+    for (const x of uniq) selected.add(x.id);
     queue.push(...uniq.filter((x) => !known.has(x.id)).map(({ id, cat, added }) => ({ id, cat, added })));
   }
   // Fordel køen jevnt på kategoriene, så alle kategorier fylles samtidig.
@@ -83,8 +87,15 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
   const mixed: Item[] = [];
   for (let i = 0; mixed.length < queue.length; i++) for (const l of byCat.values()) if (l[i]) mixed.push(l[i]);
   await saveQueue(db, mixed);
-  if (opts.peek) return { peek, header };
-  return { rows, kept, queued: mixed.length, perCat, seconds: Math.round((Date.now() - t0) / 1000), complete: Date.now() - t0 <= 250_000 };
+  // Rydd bort Icecat-produkter som ikke lenger er med i utvalget (f.eks. dupliserte varianter), så lenge de ikke har priser eller egne bilder.
+  let pruned = 0;
+  if (opts.prune) {
+    const { data: all } = await db.from("product_list").select("id,icecat_id,image_source,min_price_ore").not("icecat_id", "is", null).limit(20000);
+    const drop = (all ?? []).filter((p) => !selected.has(p.icecat_id) && p.image_source !== "manual" && !p.min_price_ore).map((p) => p.id);
+    for (let i = 0; i < drop.length; i += 200) await db.from("products").delete().in("id", drop.slice(i, i + 200));
+    pruned = drop.length;
+  }
+  return { rows, kept, queued: mixed.length, pruned, perCat, seconds: Math.round((Date.now() - t0) / 1000), complete: Date.now() - t0 <= 250_000 };
 }
 
 async function saveQueue(db: SupabaseClient, q: Item[]) {

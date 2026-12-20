@@ -59,6 +59,16 @@ const SKIP_FEATURE = /^quantity$|harmonized system|country of origin|^descriptio
 
 const COLORS: Record<string, string> = { black: "svart", white: "hvit", pink: "rosa", gray: "grå", grey: "grå", red: "rød", blue: "blå", green: "grønn", silver: "sølv", purple: "lilla", yellow: "gul", orange: "oransje" };
 
+const BRAND_FIX: Record<string, string> = { "sony interactive entertainment": "Sony", gigabyte: "Gigabyte", "asus": "ASUS", "cougar": "Cougar", "logitech g": "Logitech G" };
+const cleanBrand = (b: string) => BRAND_FIX[b.toLowerCase()] ?? b;
+const KEEP_CAPS = new Set(["AORUS", "RADEON", "NVIDIA", "GDDR", "SSD"]);
+/** Fjerner variant-/lagerkoder med bindestrek («E14WGK-094FRY», «C13WEO-1005FRYNN») fra et navn som har andre ord. */
+export function stripSku(n: string) {
+  if (!/\s/.test(n)) return n;
+  const out = n.split(/\s+/).filter((w) => !(/^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{2,}-[A-Z0-9-]{3,}$/.test(w) && w.length >= 8)).join(" ");
+  return out.trim() || n;
+}
+
 const UPPER_KEEP: Record<string, string> = { GEFORCE: "GeForce", RADEON: "Radeon", NVIDIA: "NVIDIA", AMD: "AMD", INTEL: "Intel" };
 /** «GEFORCE RTX 5080 16G VENTUS 3X OC» -> «GeForce RTX 5080 16G Ventus 3X OC». Navn med små bokstaver røres ikke. */
 export function niceCase(s: string) {
@@ -88,8 +98,14 @@ function productName(gi: any, brand: string): string {
   if (n.length < 12 && parts[1] && parts[1].length <= 10 && !n.includes(parts[1])) n = `${n} ${parts[1]}`;
   if (!n || /^[A-Z0-9.\-_/]+$/.test(n)) n = strip(gi.TitleInfo?.GeneratedIntTitle || gi.Title || n);
   n = n.replace(/\s+(graphics card|skjermkort|gaming monitor|monitor)$/i, "");
-  // Butikkspesifikke varenumre på slutten («Cyborg 15 Max C13WEO-1005FRYNN») fjernes når navnet ellers er beskrivende.
-  if (/\s/.test(n)) n = n.replace(/\s+(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]+-[A-Z0-9-]{3,}$/, "");
+  // Varianters varenumre («Cyborg 15 Max C13WEO-1005FRYNN») fjernes når navnet ellers er beskrivende.
+  n = stripSku(n);
+  n = n.replace(/\s+internal solid state drive$/i, "");
+  // ASUS-stil: «Dual -RTX5060TI-O16G-WHITE» -> «Dual RTX 5060 Ti O16G White»
+  if (/\s-[A-Z0-9]/.test(n)) n = n.replace(/\s-/g, " ").replace(/\b([A-Z0-9]+)-(?=[A-Z0-9])/g, "$1 ");
+  n = n.replace(/\b(RTX|RX|GTX|ARC)(\d)/g, "$1 $2").replace(/(\d)TI\b/g, "$1 Ti").replace(/\bTI\b/g, "Ti");
+  // STORE ORD i ellers vanlige navn («Crosshair 16 HX DRAGON STATION») -> «Dragon Station».
+  if (/[a-z]/.test(n)) n = n.replace(/\b[A-Z]{5,}\b/g, (w) => (KEEP_CAPS.has(w) ? w : w[0] + w.slice(1).toLowerCase()));
   // Kodeaktige navn («ROG -ASTRAL-RTX5090-P32G-EDITION20») gjøres lesbare.
   if (!/[a-z]/.test(n) && (n.match(/-/g) ?? []).length >= 2) n = n.replace(/\s*-\s*/g, " ").replace(/\b(RTX|RX|GTX|ARC)(\d)/g, "$1 $2").replace(/\s+/g, " ").trim();
   if (n.length > 90) n = n.slice(0, 90).replace(/[\s,;-]+\S*$/, "");
@@ -116,7 +132,7 @@ export async function fetchSheet(shop: string, q: { ean?: string | null; brand?:
     const d = (await r.json())?.data;
     const gi = d?.GeneralInfo;
     if (!gi) continue;
-    const brand = String(gi.BrandInfo?.BrandName || gi.Brand || "").trim();
+    const brand = cleanBrand(String(gi.BrandInfo?.BrandName || gi.Brand || "").trim());
     const pick = (x: any) => x?.Pic500x500 || x?.HighPic || x?.Pic || null;
     const gallery = ((d.Gallery ?? []) as any[])
       .filter((g) => g.IsPrivate !== "1" && (g.Type ?? "ProductImage") === "ProductImage")
@@ -224,6 +240,7 @@ export async function upsertFromSheet(db: SupabaseClient, s: Sheet, forcedCat?: 
   if (!cat || !s.image || !s.brand) return "skipped";
   if (!forcedCat && map?.gamingOnly && !s.gaming) return "skipped";
   if (cat === "lagring" && !/nvme|m\.2/i.test(`${s.name} ${s.summary ?? ""}`)) return "skipped";
+  if (cat === "prosessorer" && !/^(amd|intel)$/i.test(s.brand)) return "skipped";
   await storeSheet(db, s);
   const mapped = mapSpecs(cat, s);
   const short = (g: unknown) => String(g ?? "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "").replace(/GeForce\s+/i, "");

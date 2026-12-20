@@ -13,7 +13,7 @@ export function Gallery({ image, gallery, type, seed, alt }: { image: string | n
         <div className="thumbs">
           {all.map((src, i) => (
             <button key={src} type="button" className={i === cur ? "on" : ""} onClick={() => setCur(i)} aria-label={`Bilde ${i + 1} av ${all.length}`}>
-              <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={src} alt="" referrerPolicy="no-referrer" />
             </button>
           ))}
         </div>
