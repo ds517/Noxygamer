@@ -12,25 +12,29 @@ export const metadata: Metadata = { title: "Alle produktkategorier", description
 
 export default async function Page() {
   const c = await getCatalog();
-  const tops = c.categories.map((k) => c.products.filter((p) => p.cat === k.id).sort((a, b) => b.idx - a.idx)[0]).filter(Boolean);
+  const anyIdx = c.products.some((p) => p.idx > 0);
+  const rank = (a: (typeof c.products)[number], b: (typeof c.products)[number]) => (anyIdx ? b.idx - a.idx : (b.hot ?? 0) - (a.hot ?? 0) || Number(!!b.image) - Number(!!a.image));
+  const tops = c.categories.map((k) => c.products.filter((p) => p.cat === k.id).sort(rank)[0]).filter(Boolean);
+  const cats = c.categories.filter((k) => c.products.some((p) => p.cat === k.id));
   return (
     <div className="wrap page">
       <Crumbs items={[["Produkter"]]} />
       <h1 className="ptitle">Alle produktkategorier</h1>
       <p className="mute" style={{ maxWidth: "70ch" }}>Utforsk gamingutstyr kategori for kategori, sammenlign spesifikasjoner og følg prisene.</p>
       <div className="catgrid">
-        {c.categories.map((k) => {
+        {cats.map((k) => {
           const n = c.products.filter((p) => p.cat === k.id);
+          const pic = [...n].sort(rank).find((p) => p.image);
           return (
             <Link className="catcard" key={k.id} href={`/produkter/${k.id}`}>
-              <span className="cai"><Art type={CATICON[k.id]} seed={n[0]?.id ?? 0} /></span>
+              <span className={"cai" + (pic ? " photo" : "")}>{pic ? <img src={pic.image!} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Art type={CATICON[k.id]} seed={n[0]?.id ?? 0} />}</span>
               <div><h2 style={{ fontSize: 18 }}>{k.name}</h2><p className="sm mute">{k.desc}</p><span className="sm"><b>{n.length}</b> produkter{n.some((p) => p.price > 0) ? ` · fra ${kr(Math.min(...n.filter((p) => p.price > 0).map((p) => p.price)))}` : ""}</span></div>
             </Link>
           );
         })}
       </div>
       <div className="panel" style={{ marginTop: 24 }}>
-        <div className="ph"><h2><Ico n="flame" />Høyest indeks i hver kategori</h2></div>
+        <div className="ph"><h2><Ico n="flame" />{anyIdx ? "Høyest indeks i hver kategori" : "Populært nå i hver kategori"}</h2></div>
         <div className="grid g4">{tops.map((p) => <ProductCard key={p.id} p={p} catName={c.categories.find((k) => k.id === p.cat)!.name} />)}</div>
       </div>
     </div>

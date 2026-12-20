@@ -14,7 +14,7 @@ const find = (c: Catalog, name: string) => c.products.find((p) => p.name === nam
 /** Et utvalg på tvers av kategorier (én fra hver kategori om gangen), helst med bilde. */
 function showcase(ps: Product[], n: number, skip = 0) {
   const by = new Map<string, Product[]>();
-  for (const p of [...ps].sort((a, b) => Number(!!b.image) - Number(!!a.image) || b.idx - a.idx)) by.set(p.cat, [...(by.get(p.cat) ?? []), p]);
+  for (const p of [...ps].sort((a, b) => Number(!!b.image) - Number(!!a.image) || (b.hot ?? 0) - (a.hot ?? 0) || b.idx - a.idx)) by.set(p.cat, [...(by.get(p.cat) ?? []), p]);
   const out: Product[] = [];
   for (let i = skip; out.length < n && [...by.values()].some((l) => l[i]); i++) for (const l of by.values()) if (l[i] && out.length < n) out.push(l[i]);
   return out;
@@ -79,7 +79,7 @@ export default async function Home() {
 
       <nav className="cats scroll" aria-label="Kategorier">
         <Link href="/spill"><Ico n="pad" /><span>Spill</span></Link>
-        {c.categories.filter((x) => x.id !== "lagring").map((x) => <Link key={x.id} href={`/produkter/${x.id}`}><Ico n={CATICON[x.id]} /><span>{x.name}</span></Link>)}
+        {c.categories.filter((x) => x.id !== "lagring" && c.products.some((p) => p.cat === x.id)).map((x) => <Link key={x.id} href={`/produkter/${x.id}`}><Ico n={CATICON[x.id]} /><span>{x.name}</span></Link>)}
         <Link href="/produkter"><Ico n="dots" /><span>Alle kategorier</span></Link>
       </nav>
 

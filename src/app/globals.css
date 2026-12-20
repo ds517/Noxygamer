@@ -464,3 +464,5 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .pc .art img.pimg{max-height:150px;object-fit:contain}
 .pc .art:has(img),.dart:has(img),.dth:has(img){background:#fff}
 .dth img{width:100%;height:100%;object-fit:contain}
+.cai.photo{background:#fff}
+.cai.photo img{width:100%;height:100%;object-fit:contain;padding:6px}

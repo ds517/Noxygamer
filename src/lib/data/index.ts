@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { hotScore } from "@/lib/hot";
 import { demoCatalog } from "@/lib/data/demo";
 import { demoHistory, indexMap } from "@/lib/calc";
 import type { Catalog, Offer, PricePoint, Product } from "@/lib/types";
@@ -28,7 +29,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
   // Kun for lokal test: simulerer en ekte katalog uten butikkpriser.
   if (process.env.SIM_NOPRICE === "1") c = { ...c, products: c.products.map((p) => ({ ...p, price: 0, prev: null, demo: false, s: p.id.endsWith("1") ? {} : p.s, sub: "16 GB GDDR7 · 3 vifter" })), live: { ...c.live, products: true }, source: "supabase" };
   const idx = indexMap(c.products, c.categories);
-  for (const p of c.products) p.idx = idx[p.id] ?? 0;
+  for (const p of c.products) { p.idx = idx[p.id] ?? 0; p.hot = hotScore(p); }
   return c;
 });
 

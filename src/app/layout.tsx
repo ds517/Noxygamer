@@ -25,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#0b1533", width: "device-width"
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const c = await getCatalog();
   const idx: SearchIndex = {
-    cats: c.categories.map(({ id, name }) => ({ id, name })),
+    cats: c.categories.filter((x) => c.products.some((p) => p.cat === x.id)).map(({ id, name }) => ({ id, name })),
     products: [], // lastes ved behov fra /api/sok
     games: [],
     articles: c.articles.map(({ slug, title, cat }) => ({ slug, title, cat })),

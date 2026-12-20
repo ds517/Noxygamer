@@ -17,7 +17,9 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
   const hasPrices = prices.length > 1;
   const lo = hasPrices ? Math.min(...prices) : 0, hi = hasPrices ? Math.max(...prices) : 0;
   const hasIdx = items.some((p) => p.idx > 0);
-  const [f, setF] = useState({ q: "", brands: [] as string[], max: hi, sort: hasIdx ? "idx" : "new" });
+  const hasHot = items.some((p) => (p.hot ?? 0) > 0);
+  const defSort = hasIdx ? "idx" : hasHot ? "pop" : "new";
+  const [f, setF] = useState({ q: "", brands: [] as string[], max: hi, sort: defSort });
   const [shown, setShown] = useState(48);
   const q = f.q.toLowerCase();
   const P = (x: number) => (x > 0 ? x : Infinity); // produkter uten pris sorteres sist
@@ -25,7 +27,7 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => (!hasPrices || p.price === 0 || p.price <= f.max) && (!f.brands.length || f.brands.includes(p.brand)) && (!q || `${p.name} ${p.brand} ${p.sub ?? ""}`.toLowerCase().includes(q)))
     .sort(({ p: a, i: ai }, { p: b, i: bi }) =>
-      f.sort === "lo" ? P(a.price) - P(b.price) : f.sort === "hi" ? (b.price || -1) - (a.price || -1) : f.sort === "val" ? (b.price ? b.idx / b.price : -1) - (a.price ? a.idx / a.price : -1) : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "new" ? ai - bi : b.idx - a.idx)
+      f.sort === "lo" ? P(a.price) - P(b.price) : f.sort === "hi" ? (b.price || -1) - (a.price || -1) : f.sort === "val" ? (b.price ? b.idx / b.price : -1) - (a.price ? a.idx / a.price : -1) : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "new" ? ai - bi : f.sort === "pop" ? (b.hot ?? 0) - (a.hot ?? 0) || ai - bi : b.idx - a.idx)
     .map(({ p }) => p);
   return (
     <div className="klayout">
@@ -44,10 +46,10 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
         )}
         <label className="field" style={{ marginTop: 14 }}>Sorter
           <select id="ksort" value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })}>
-            {hasIdx && <option value="idx">Høyest indeks</option>}<option value="new">Nyeste først</option>{hasPrices && <><option value="lo">Pris lav–høy</option><option value="hi">Pris høy–lav</option></>}{hasPrices && hasIdx && <option value="val">Mest for pengene</option>}<option value="az">Navn A–Å</option>
+            {hasIdx && <option value="idx">Høyest indeks</option>}{hasHot && <option value="pop">Populært nå</option>}<option value="new">Nyeste først</option>{hasPrices && <><option value="lo">Pris lav–høy</option><option value="hi">Pris høy–lav</option></>}{hasPrices && hasIdx && <option value="val">Mest for pengene</option>}<option value="az">Navn A–Å</option>
           </select>
         </label>
-        <button className="btn ghost sm2" style={{ marginTop: 14, width: "100%" }} onClick={() => setF({ q: "", brands: [], max: hi, sort: hasIdx ? "idx" : "new" })}>Nullstill filtre</button>
+        <button className="btn ghost sm2" style={{ marginTop: 14, width: "100%" }} onClick={() => setF({ q: "", brands: [], max: hi, sort: defSort })}>Nullstill filtre</button>
       </aside>
       <div>
         <div className="sm mute" style={{ marginBottom: 10 }}>{list.length} av {items.length} produkter</div>

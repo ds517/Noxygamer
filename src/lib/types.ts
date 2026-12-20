@@ -31,6 +31,7 @@ export type Product = {
   price: number; // laveste pris i kroner
   image: string | null; // bilde fra feed/produsent; null = illustrasjon
   gallery?: string[]; // flere offisielle bilder (Icecat)
+  hot?: number; // «Populært nå»-poeng (0 = ikke på lista)
   sub?: string; // kort nøkkelinfo under navnet, f.eks. «16 GB GDDR7 · 3 vifter»
   summary?: string | null; // kort produsentbeskrivelse (Icecat)
   imageSource?: string | null; // feed | icecat | manual

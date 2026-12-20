@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { gzLines } from "@/lib/sync/icecat-files";
+import { HOT_IMPORT } from "@/lib/hot";
 import { ensureDataBucket, fetchSheet, stripSku, upsertFromSheet } from "@/lib/sync/icecat";
 
 /**
@@ -52,16 +53,19 @@ export async function scanIndex(db: SupabaseClient, opts: { file?: string; count
     if (country !== "ALL" && col.country_market !== undefined && !(f[col.country_market] ?? "").toUpperCase().split(/[;,]/).includes(country)) continue;
     if ((f[col.quality] ?? "").toUpperCase() === "NOEDITOR") continue;
     const added = (f[col.date_added] || f[col.updated] || "").replace(/\D/g, "");
-    if (added && added.slice(0, 4) < since) continue;
     const nm = `${f[col.model_name] ?? ""} ${f[col.prod_id] ?? ""}`;
+    const hot = HOT_IMPORT.test(nm);
+    if (!hot && added && added.slice(0, 4) < since) continue;
+
     if (opts.peek && +f[col.catid] === opts.peek && peek.length < 40) peek.push([f[col.model_name], f[col.prod_id], f[col.supplier_id], f[col.date_added]].join(" | "));
-    if (c.gaming && !GAMING_NAME.test(nm)) continue;
+    if (c.gaming && !hot && !GAMING_NAME.test(nm)) continue;
     if ((c.must && !c.must.test(nm)) || (c.not && c.not.test(nm))) continue;
     const list = buckets.get(c.cat) ?? [];
     // Samme modell finnes ofte i mange varianter (land, konfigurasjoner). Én per merke + modellnavn gir et bredere utvalg.
     const key = `${f[col.supplier_id]}|${stripSku(f[col.model_name] ?? "").toLowerCase().replace(/\s+/g, " ").trim()}`;
     const nordic = /^(NO|SE|DK|FI)$/i.test((f[col.country_market] ?? "").trim());
-    list.push({ id: +f[col.product_id], cat: c.cat, added, key, nordic });
+    // Populære modeller prioriteres foran resten (sorteres øverst).
+    list.push({ id: +f[col.product_id], cat: c.cat, added: hot ? "9" + added : added, key, nordic });
     kept++;
     // Hold minnet nede: behold bare de nyeste per kategori.
     if (list.length > PER_CAT * 40) { list.sort((a, b) => b.added.localeCompare(a.added)); list.length = PER_CAT * 20; }
