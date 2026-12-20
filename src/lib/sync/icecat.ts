@@ -57,6 +57,8 @@ const tr = (s: string) => NB[s] ?? s;
 const SKIP_GROUP = /logistics|packaging data|sustainability|certificat/i;
 const SKIP_FEATURE = /^quantity$|harmonized system|country of origin|^description$|quick start guide/i;
 
+const COLORS: Record<string, string> = { black: "svart", white: "hvit", pink: "rosa", gray: "grå", grey: "grå", red: "rød", blue: "blå", green: "grønn", silver: "sølv", purple: "lilla", yellow: "gul", orange: "oransje" };
+
 const UPPER_KEEP: Record<string, string> = { GEFORCE: "GeForce", RADEON: "Radeon", NVIDIA: "NVIDIA", AMD: "AMD", INTEL: "Intel" };
 /** «GEFORCE RTX 5080 16G VENTUS 3X OC» -> «GeForce RTX 5080 16G Ventus 3X OC». Navn med små bokstaver røres ikke. */
 export function niceCase(s: string) {
@@ -86,6 +88,11 @@ function productName(gi: any, brand: string): string {
   if (n.length < 12 && parts[1] && parts[1].length <= 10 && !n.includes(parts[1])) n = `${n} ${parts[1]}`;
   if (!n || /^[A-Z0-9.\-_/]+$/.test(n)) n = strip(gi.TitleInfo?.GeneratedIntTitle || gi.Title || n);
   if (n.length > 90) n = n.slice(0, 90).replace(/[\s,;-]+\S*$/, "");
+  n = n
+    .replace(/\s+-\s+(wired |wireless |trådløs )?(gaming )?(headset|mouse|keyboard|mus|tastatur)\b(\s+-\s+[\w/ |-]+)?/i, (m, _a, _b, _c, tail) => (tail ? " " + tail.replace(/^\s+-\s+/, "– ") : ""))
+    .replace(/\(([^)]+)\)/g, (_, c: string) => "(" + c.split(/[-/]/).map((x) => COLORS[x.trim().toLowerCase()] ?? x.trim()).join("/") + ")")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   return niceCase(n);
 }
 
