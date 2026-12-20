@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Community – avstemninger og oppset
 
 export default async function Page() {
   const c = await getCatalog();
-  const demo = c.source === "demo";
+  const demo = !c.live.polls;
   return (
     <div className="wrap page">
       <Crumbs items={[["Community"]]} />

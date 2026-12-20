@@ -17,11 +17,11 @@ export default async function Page() {
       <p className="mute" style={{ maxWidth: "70ch" }}>Hardware, spillutgivelser og kjøpsråd. Alle saker skal kunne spores til kilder og gjennomgås av redaksjonen før publisering.</p>
       {a ? (
         <>
-          <div className="newsgrid big" style={{ marginTop: 16 }}>{[a, b].filter(Boolean).map((x) => <ArticleCard key={x.id} a={x} big art={<ArticleArt a={x} products={c.products} />} />)}</div>
-          <div className="grid g3" style={{ marginTop: 16 }}>{rest.map((x) => <ArticleCard key={x.id} a={x} art={<ArticleArt a={x} products={c.products} />} />)}</div>
+          <div className="newsgrid big" style={{ marginTop: 16 }}>{[a, b].filter(Boolean).map((x) => <ArticleCard key={x.id} a={x} big art={<ArticleArt a={x} c={c} />} />)}</div>
+          <div className="grid g3" style={{ marginTop: 16 }}>{rest.map((x) => <ArticleCard key={x.id} a={x} art={<ArticleArt a={x} c={c} />} />)}</div>
         </>
       ) : <div className="empty">Ingen artikler publisert ennå.</div>}
-      {c.source === "demo" && <p className="sm mute" style={{ marginTop: 14 }}><Demo /> Artiklene er eksempelinnhold.</p>}
+      {!c.live.articles && <p className="sm mute" style={{ marginTop: 14 }}><Demo /> Artiklene er eksempelinnhold.</p>}
     </div>
   );
 }

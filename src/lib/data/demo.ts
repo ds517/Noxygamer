@@ -19,7 +19,10 @@ export function demoCatalog(): Catalog {
   }));
   for (const p of products) { const h = demoHistory(p); p.prev = h[h.length - 2].price; }
   const games: Game[] = DEMO.games.map((g: any) => ({ ...g, slug: slugify(g.name), cover: null, screenshots: [], igdbId: null }));
-  const articles: Article[] = DEMO.articles.map((a: any) => ({ ...a, slug: slugify(a.title) }));
+  const GAMES: Record<string, string[]> = {
+    a5: ["Fable", "God of War Laufey", "Metro 2039", "Persona 4 Revival", "Tomb Raider: Legacy of Atlantis"],
+  };
+  const articles: Article[] = DEMO.articles.map((a: any) => ({ ...a, slug: slugify(a.title), games: GAMES[a.id] ?? [], image: null }));
   cache = {
     categories,
     products,
@@ -32,6 +35,7 @@ export function demoCatalog(): Catalog {
     builderExtra: DEMO.builderExtra,
     setups: DEMO.setups,
     source: "demo",
+    live: { products: false, games: false, articles: false, polls: false },
   };
   return cache;
 }

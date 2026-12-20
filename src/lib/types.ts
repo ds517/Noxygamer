@@ -50,14 +50,15 @@ export type Game = {
   mp: boolean;
   f2p: boolean;
   pegi: string;
-  price: number;
+  price: number | null; // null = ukjent pris
   desc: string;
   cover: string | null;
+  release?: string | null; // utgivelsesdato (ISO), når den er kjent
   screenshots: string[];
   igdbId: number | null;
 };
 
-export type Upcoming = { name: string; date: string; plat: string[] };
+export type Upcoming = { name: string; date: string; plat: string[]; slug?: string; cover?: string | null };
 
 export type Article = {
   id: string;
@@ -69,6 +70,8 @@ export type Article = {
   date: string;
   hue: "red" | "navy" | "blue";
   rel: string[]; // produkt-id-er
+  games?: string[]; // spill (id eller navn) – gir bilder fra IGDB
+  image?: string | null; // eget hovedbilde (pressebilde e.l.)
   body: [string, string][];
   sources?: boolean;
 };
@@ -108,6 +111,8 @@ export type Catalog = {
   builderExtra: BuilderExtra;
   setups: Setup[];
   source: "demo" | "supabase";
+  /** Hvilke deler som kommer fra databasen (resten er demo). */
+  live: { products: boolean; games: boolean; articles: boolean; polls: boolean };
 };
 
 export type PricePoint = { date: string; price: number };

@@ -35,25 +35,32 @@ export async function supabaseCatalog(): Promise<Catalog> {
   })).filter((p: Product) => p.price > 0);
   const allGames: Game[] = (games.data ?? []).map((g: any) => ({
     id: g.id, slug: g.slug, name: g.name, dev: g.developer ?? "", pub: g.publisher ?? "", year: g.year ?? 0, plat: g.platforms ?? [], genres: g.genres ?? [],
-    mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
+    mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: g.price_ore == null ? null : kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
     release: g.release_date,
   }));
   const articles: Article[] = (arts.data ?? []).map((a: any) => ({
     id: a.id, slug: a.slug, cat: a.category, title: a.title, lead: a.lead, min: a.reading_min, date: String(a.publish_at).slice(0, 10), hue: a.hue ?? "navy",
-    rel: a.related_products ?? [], body: a.body ?? [], sources: !!(a.sources && a.sources.length),
+    rel: a.related_products ?? [], games: a.related_games ?? [], image: a.image_url ?? null, body: a.body ?? [], sources: !!(a.sources && a.sources.length),
   }));
+  const upcoming = allGames
+    .filter((g: any) => g.release && g.release > today)
+    .map((g: any) => ({ name: g.name, date: g.release, plat: g.plat, slug: g.slug, cover: g.cover }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const live = { products: products.length > 0, games: allGames.length > 0, articles: articles.length > 0, polls: (polls.data ?? []).length > 0 };
+  // Hver del brukes fra databasen når den har innhold; ellers demo, så siden aldri blir tom.
   return {
     categories: categories.length ? categories : fallback.categories,
-    products,
-    games: allGames.filter((g: any) => !g.release || g.release <= today),
-    upcoming: allGames.filter((g: any) => g.release && g.release > today).map((g: any) => ({ name: g.name, date: g.release, plat: g.plat })).sort((a, b) => a.date.localeCompare(b.date)),
-    upcomingSources: [["IGDB.com", "https://www.igdb.com"]],
-    articles,
-    polls: (polls.data ?? []).map((p: any) => ({ id: p.id, cat: p.category, q: p.question, o: p.options, v: p.votes, ends: p.ends_at })),
+    products: live.products ? products : fallback.products,
+    games: live.games ? allGames : fallback.games,
+    upcoming: upcoming.length ? upcoming : fallback.upcoming,
+    upcomingSources: upcoming.length ? [["IGDB.com", "https://www.igdb.com"]] : fallback.upcomingSources,
+    articles: live.articles ? articles : fallback.articles,
+    polls: (polls.data ?? []).length ? (polls.data ?? []).map((p: any) => ({ id: p.id, cat: p.category, q: p.question, o: p.options, v: p.votes, ends: p.ends_at })) : fallback.polls,
     quizzes: quizzes.data?.length ? (quizzes.data.map((q: any) => ({ id: q.id, title: q.title, desc: q.description, kind: q.kind, ...q.definition })) as Quiz[]) : fallback.quizzes,
     builderExtra: fallback.builderExtra,
     setups: fallback.setups,
-    source: "supabase",
+    source: live.products || live.games || live.articles ? "supabase" : "demo",
+    live,
   };
 }
 

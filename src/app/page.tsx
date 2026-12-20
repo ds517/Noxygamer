@@ -21,7 +21,7 @@ function heroBg(a: [string, number], b: [string, number]) {
 
 export default async function Home() {
   const c = await getCatalog();
-  const demo = c.source === "demo";
+  const demo = !c.live.products;
   const catNames = Object.fromEntries(c.categories.map((x) => [x.id, x.name]));
   const groups = Object.fromEntries(c.categories.map((x) => [x.id, x.group]));
   const g5080 = find(c, "GeForce RTX 5080"), g5070 = find(c, "GeForce RTX 5070 Ti"), ps5 = find(c, "PlayStation 5 Pro"), xsx = find(c, "Xbox Series X");
@@ -85,7 +85,7 @@ export default async function Home() {
           <div className="vs" dangerouslySetInnerHTML={{ __html: `${art("gpu", 0)}<b>VS</b>${art("headset", 1)}<b>VS</b>${art("mouse", 2)}` }} />
           <Link className="btn navy" style={{ width: "100%" }} href="/sammenlign">Start sammenligning <Ico n="arrow" /></Link>
         </div>
-        {c.polls[0] && <div className="panel"><PollBox p={c.polls[0]} compact demo={demo} /></div>}
+        {c.polls[0] && <div className="panel"><PollBox p={c.polls[0]} compact demo={!c.live.polls} /></div>}
       </section>
 
       <section className="row2">
@@ -93,15 +93,15 @@ export default async function Home() {
           <div className="ph"><h2><Ico n="news" />Siste nytt og guider</h2><Link className="more" href="/nyheter">Se alle <Ico n="arrow" /></Link></div>
           {latest && (
             <div className="newsgrid">
-              <ArticleCard a={latest} big art={<ArticleArt a={latest} products={c.products} />} />
-              <div className="nlist">{c.articles.filter((a) => a.id !== latest.id).slice(0, 3).map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} products={c.products} />} />)}</div>
+              <ArticleCard a={latest} big art={<ArticleArt a={latest} c={c} />} />
+              <div className="nlist">{c.articles.filter((a) => a.id !== latest.id).slice(0, 3).map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} c={c} />} />)}</div>
             </div>
           )}
         </div>
         <div className="panel">
           <div className="ph"><h2><Ico n="cal" />Kommende spillutgivelser</h2><Link className="more" href="/kalender">Hele kalenderen <Ico n="arrow" /></Link></div>
           <div className="uplist">{up.map((u) => <UpRow key={u.name + u.date} u={u} />)}</div>
-          <p className="sm mute" style={{ margin: "8px 0 0" }}>{demo ? "Datoer fra offentlige utgivelseslister, sjekket 20. des 2026." : "Utgivelsesdatoer fra IGDB.com."}</p>
+          <p className="sm mute" style={{ margin: "8px 0 0" }}>{c.live.games ? "Utgivelsesdatoer og bilder fra IGDB.com." : "Datoer fra offentlige utgivelseslister, sjekket 20. des 2026."}</p>
         </div>
       </section>
 

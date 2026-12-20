@@ -54,11 +54,13 @@ const GENRES = ["Action", "Adventure", "RPG", "FPS", "Strategi", "Simulation", "
 const PLATS = ["PC", "PlayStation", "Xbox", "Nintendo Switch", "Mobil"];
 export function GameBrowser({ games }: { games: Game[] }) {
   const sp = useSearchParams();
-  const [f, setF] = useState({ q: "", plat: sp.get("plattform") ?? "", genre: sp.get("sjanger") ?? "", mp: false, f2p: false, sort: "new" });
+  const [f, setF] = useState({ q: "", plat: sp.get("plattform") ?? "", genre: sp.get("sjanger") ?? "", mp: false, f2p: false, up: false, sort: "new" });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isUp = (g: Game) => !!g.release && g.release > todayIso;
   const q = f.q.toLowerCase();
   const list = games
-    .filter((g) => (!f.plat || g.plat.includes(f.plat)) && (!f.genre || g.genres.includes(f.genre)) && (!f.mp || g.mp) && (!f.f2p || g.f2p) && (!q || `${g.name} ${g.dev}`.toLowerCase().includes(q)))
-    .sort((a, b) => (f.sort === "old" ? a.year - b.year : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "lo" ? a.price - b.price : b.year - a.year));
+    .filter((g) => (!f.plat || g.plat.includes(f.plat)) && (!f.genre || g.genres.includes(f.genre)) && (!f.mp || g.mp) && (!f.f2p || g.f2p) && (!f.up || isUp(g)) && (!q || `${g.name} ${g.dev}`.toLowerCase().includes(q)))
+    .sort((a, b) => (f.sort === "old" ? a.year - b.year : f.sort === "az" ? a.name.localeCompare(b.name, "nb") : f.sort === "lo" ? (a.price ?? 1e9) - (b.price ?? 1e9) : (b.release ?? String(b.year)).localeCompare(a.release ?? String(a.year))));
   return (
     <>
       <div className="panel gfil">
@@ -69,6 +71,7 @@ export function GameBrowser({ games }: { games: Game[] }) {
         <div className="gchk">
           <label className="chk"><input type="checkbox" checked={f.mp} onChange={(e) => setF({ ...f, mp: e.target.checked })} /> Flerspiller</label>
           <label className="chk"><input type="checkbox" checked={f.f2p} onChange={(e) => setF({ ...f, f2p: e.target.checked })} /> Gratis å spille</label>
+          <label className="chk"><input type="checkbox" checked={f.up} onChange={(e) => setF({ ...f, up: e.target.checked })} /> Kommende</label>
         </div>
       </div>
       <div className="sm mute" style={{ margin: "14px 0 10px" }}>{list.length} spill</div>

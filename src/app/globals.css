@@ -401,3 +401,14 @@ a.chip:hover{border-color:var(--red)}
 img.pimg{max-width:100%;height:auto;object-fit:contain}
 .skip{position:absolute;left:-999px;top:8px;background:#fff;color:#000;padding:8px 12px;border-radius:8px;z-index:100}
 .skip:focus{left:8px}
+
+/* Ekte bilder (IGDB, butikkfeeder) */
+.aimg img.aphoto{width:100%;height:100%;object-fit:cover;display:block}
+.ad img.pimg{width:42%;height:auto;max-height:80%;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
+.pc .art img,.dart img{max-height:110px;max-width:90%;object-fit:contain}
+.pdart img.pimg{max-height:300px;max-width:85%;object-fit:contain}
+.chd img{max-width:160px;max-height:110px;object-fit:contain;background:var(--soft);border-radius:10px}
+.ucov{width:52px;height:68px;object-fit:cover;border-radius:8px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.shots img{width:100%;border-radius:10px;aspect-ratio:16/9;object-fit:cover}
+.up h4 a{text-decoration:none}.up h4 a:hover{text-decoration:underline}

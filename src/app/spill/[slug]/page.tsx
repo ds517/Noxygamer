@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { kr } from "@/lib/calc";
+import { fdate, kr } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
 import { Crumbs } from "@/components/blocks";
 import { FavButton, GameCard, RateStars, ShareButton } from "@/components/cards";
@@ -38,16 +38,17 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <p style={{ maxWidth: "65ch" }}>{g.desc}</p>
           <div className="pdact"><FavButton t="g" id={g.id} name={g.name} big /><ShareButton /></div>
           <table className="spec"><tbody>
-            <tr><th>Utvikler</th><td>{g.dev}</td></tr><tr><th>Utgiver</th><td>{g.pub}</td></tr><tr><th>Utgitt</th><td>{g.year}</td></tr>
+            <tr><th>Utvikler</th><td>{g.dev}</td></tr><tr><th>Utgiver</th><td>{g.pub}</td></tr><tr><th>Utgitt</th><td>{g.year || "Ikke fastsatt"}</td></tr>
             <tr><th>Sjangre</th><td>{g.genres.join(", ")}</td></tr><tr><th>Flerspiller</th><td>{g.mp ? "Ja" : "Nei"}</td></tr><tr><th>Gratis å spille</th><td>{g.f2p ? "Ja" : "Nei"}</td></tr>
             <tr><th>Aldersgrense</th><td>{g.pegi ? "PEGI " + g.pegi : "Ikke registrert ennå"}</td></tr>
-            {g.price > 0 || g.f2p ? <tr><th>Pris</th><td>{kr(g.price)} {c.source === "demo" && <Demo />}</td></tr> : null}
+            {g.release && <tr><th>Utgivelsesdato</th><td>{fdate(g.release)}</td></tr>}
+            {g.f2p ? <tr><th>Pris</th><td>Gratis</td></tr> : g.price != null ? <tr><th>Pris</th><td>{kr(g.price)} {!c.live.games && <Demo />}</td></tr> : null}
           </tbody></table>
         </div>
       </section>
       <section className="pdgrid">
         <div className="panel"><div className="ph"><h2>Skjermbilder</h2></div>
-          {g.screenshots.length ? <div className="grid g3">{g.screenshots.slice(0, 6).map((s) => /* eslint-disable-line @next/next/no-img-element */ <img key={s} src={s} alt={`Skjermbilde fra ${g.name}`} loading="lazy" style={{ width: "100%", borderRadius: 10 }} />)}</div> : <div className="empty">Skjermbilder hentes fra IGDB når spilldatabasen er koblet til.</div>}
+          {g.screenshots.length ? <div className="shots">{g.screenshots.slice(0, 6).map((s) =>   <img key={s} src={s} alt={`Skjermbilde fra ${g.name}`} loading="lazy" />)}</div> : <div className="empty">Skjermbilder hentes fra IGDB når spilldatabasen er koblet til.</div>}
         </div>
         <div className="panel"><div className="ph"><h2>Din vurdering</h2></div><RateStars id={g.id} /><p className="sm mute">Lagres i nettleseren din. Fellesvurderinger kommer med brukerkontoer.</p></div>
       </section>

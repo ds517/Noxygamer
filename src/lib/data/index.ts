@@ -6,17 +6,24 @@ import type { Catalog, Offer, PricePoint, Product } from "@/lib/types";
 
 /**
  * Dataleverandør. Bytter mellom demo-data og Supabase uten at sidene endres.
- * DATA_SOURCE=supabase + NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY slår på databasen.
+ * Når NEXT_PUBLIC_SUPABASE_URL og NEXT_PUBLIC_SUPABASE_ANON_KEY er satt, brukes databasen for de delene
+ * som har innhold (spill, produkter, artikler), og demo for resten. DATA_SOURCE=demo-only tvinger demo.
  */
 export const supabaseEnabled = () =>
-  process.env.DATA_SOURCE === "supabase" && !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.DATA_SOURCE !== "demo-only" && !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export const getCatalog = cache(async (): Promise<Catalog> => {
   let c: Catalog;
   if (!supabaseEnabled()) c = demoCatalog();
   else {
     const { supabaseCatalog } = await import("@/lib/data/supabase");
-    c = await supabaseCatalog();
+    try {
+      c = await supabaseCatalog();
+    } catch (e) {
+      // Databasen svarer ikke: vis demo i stedet for en feilside.
+      console.error("Supabase utilgjengelig, bruker demo:", e);
+      c = demoCatalog();
+    }
   }
   const idx = indexMap(c.products, c.categories);
   for (const p of c.products) p.idx = idx[p.id] ?? 0;

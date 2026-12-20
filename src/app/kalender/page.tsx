@@ -24,7 +24,7 @@ export default async function Page() {
         const [y, m] = k.split("-").map(Number);
         return <section className="panel" style={{ marginTop: 16 }} key={k}><div className="ph"><h2>{MONTHS[m]} {y}</h2></div><div className="uplist two">{list.map((u) => <UpRow key={u.name + u.date} u={u} />)}</div></section>;
       })}
-      <p className="sm mute" style={{ marginTop: 14 }}>Kilder{c.source === "demo" ? ", sjekket 20. des 2026" : ""}: {c.upcomingSources.map(([t, u], i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener">{t}</a></span>)}. Datoer kan bli endret av utgiverne.</p>
+      <p className="sm mute" style={{ marginTop: 14 }}>Kilder{c.live.games ? "" : ", sjekket 20. des 2026"}: {c.upcomingSources.map(([t, u], i) => <span key={u}>{i > 0 && " · "}<a href={u} target="_blank" rel="noopener">{t}</a></span>)}. Datoer kan bli endret av utgiverne.</p>
     </div>
   );
 }

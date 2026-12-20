@@ -77,7 +77,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <div className="grid g4">{sim.map((x) => <ProductCard key={x.id} p={x} catName={cat.name} />)}</div>
         </section>
       )}
-      {rel.length > 0 && <section className="panel" style={{ marginTop: 16 }}><div className="ph"><h2>Relaterte artikler</h2></div><div className="grid g3">{rel.map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} products={c.products} />} />)}</div></section>}
+      {rel.length > 0 && <section className="panel" style={{ marginTop: 16 }}><div className="ph"><h2>Relaterte artikler</h2></div><div className="grid g3">{rel.map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} c={c} />} />)}</div></section>}
     </div>
   );
 }

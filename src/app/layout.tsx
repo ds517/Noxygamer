@@ -45,14 +45,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <StoreProvider>
           <Header idx={idx} ga={process.env.NEXT_PUBLIC_GA_ID ?? ""} />
           <main id="app" tabIndex={-1}>{children}</main>
-          <Footer demo={c.source === "demo"} />
+          <Footer live={c.live} />
         </StoreProvider>
       </body>
     </html>
   );
 }
 
-function Footer({ demo }: { demo: boolean }) {
+function Footer({ live }: { live: { products: boolean; games: boolean } }) {
   return (
     <footer>
       <div className="wrap">
@@ -66,7 +66,7 @@ function Footer({ demo }: { demo: boolean }) {
       </div>
       <div className="wrap legal">
         <span>© {new Date().getFullYear()} Noxygamer</span>
-        <span>{demo ? "Forhåndsvisning med demonstrasjonsdata. Priser, prisutvikling, tilbud og poeng er eksempler." : "Priser hentes fra butikkenes produktfeeder. Spilldata fra IGDB.com."}</span>
+        <span>{live.games ? "Spilldata og bilder fra IGDB.com. " : ""}{live.products ? "Priser fra butikkenes produktfeeder." : "Forhåndsvisning: priser, prisutvikling og tilbud er eksempler."}</span>
       </div>
     </footer>
   );

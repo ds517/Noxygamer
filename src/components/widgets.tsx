@@ -13,8 +13,8 @@ export function UpRow({ u }: { u: Upcoming }) {
   const dt = pd(u.date);
   return (
     <div className="up">
-      <div className="ud"><b>{dt.getDate()}</b><span>{MON[dt.getMonth()]}</span></div>
-      <div><h4>{u.name}</h4><div className="sm mute">{u.plat.join(" · ")}</div></div>
+      {u.cover ?   <img className="ucov" src={u.cover} alt="" loading="lazy" /> : <div className="ud"><b>{dt.getDate()}</b><span>{MON[dt.getMonth()]}</span></div>}
+      <div><h4>{u.slug ? <Link href={`/spill/${u.slug}`}>{u.name}</Link> : u.name}</h4>{u.cover && <div className="sm mute">{fdate(u.date)}</div>}<div className="sm mute">{u.plat.join(" · ")}</div></div>
       <div className="sm cd">{d > 0 ? `om ${d} dager` : d === 0 ? "i dag" : "utgitt"}</div>
       <FollowButton name={u.name} />
     </div>

@@ -18,7 +18,7 @@ export default async function Page() {
       <div className="quizgrid big" style={{ marginTop: 16 }}>{c.quizzes.map((q) => <QuizCard key={q.id} q={q} />)}<PcbCard /></div>
       <section className="panel" style={{ marginTop: 20 }}>
         <div className="ph"><h2><Ico n="news" />Guider</h2><Link className="more" href="/nyheter">Alle <Ico n="arrow" /></Link></div>
-        <div className="grid g3">{c.articles.filter((a) => a.cat === "Guide").map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} products={c.products} />} />)}</div>
+        <div className="grid g3">{c.articles.filter((a) => a.cat === "Guide").map((a) => <ArticleCard key={a.id} a={a} art={<ArticleArt a={a} c={c} />} />)}</div>
       </section>
     </div>
   );

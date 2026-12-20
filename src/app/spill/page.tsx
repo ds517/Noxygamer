@@ -25,7 +25,7 @@ export default async function Page() {
         <div className="ph"><h2><Ico n="cal" />Kommer snart</h2><Link className="more" href="/kalender">Hele kalenderen <Ico n="arrow" /></Link></div>
         <div className="uplist two">{c.upcoming.filter((u) => daysUntil(u.date) >= 0).slice(0, 6).map((u) => <UpRow key={u.name + u.date} u={u} />)}</div>
       </section>
-      <p className="sm mute">{c.source === "demo" ? <><Demo /> Spillpriser er eksempler.</> : <>Spilldata fra <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>.</>}</p>
+      <p className="sm mute">{c.live.games ? <>Spilldata og bilder fra <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>.</> : <><Demo /> Spillpriser er eksempler.</>}</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CATICON } from "@/lib/art";
 import { kr, MON, pd, today } from "@/lib/calc";
-import type { Article, PricePoint, Product, Quiz } from "@/lib/types";
+import type { Article, Game, PricePoint, Product, Quiz, Upcoming } from "@/lib/types";
 import { Art, Ico } from "@/components/svg";
 
 export function Crumbs({ items }: { items: [string, string?][] }) {
@@ -21,15 +21,31 @@ export function Crumbs({ items }: { items: [string, string?][] }) {
   );
 }
 
-export function ArticleArt({ a, products }: { a: Article; products: Product[] }) {
-  const rel = a.rel.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[];
+type ArtSrc = { products: Product[]; games: Game[]; upcoming: Upcoming[] };
+/** Bilde for en artikkel: eget bilde, ellers cover/skjermbilde fra et spill i saken, ellers produktillustrasjon. */
+export function articleImage(a: Article, c: ArtSrc): string | null {
+  if (a.image) return a.image;
+  for (const ref of a.games ?? []) {
+    const g = c.games.find((x) => x.id === ref || x.name === ref);
+    if (g?.screenshots?.[0]) return g.screenshots[0].replace("t_screenshot_med", "t_screenshot_big");
+    if (g?.cover) return g.cover;
+    const u = c.upcoming.find((x) => x.name === ref);
+    if (u?.cover) return u.cover;
+  }
+  return null;
+}
+export function ArticleArt({ a, c }: { a: Article; c: ArtSrc }) {
+  const img = articleImage(a, c);
+   
+  if (img) return <img className="aphoto" src={img} alt="" loading="lazy" />;
+  const rel = a.rel.map((id) => c.products.find((p) => p.id === id)).filter(Boolean) as Product[];
   if (!rel.length) return <div className="ad"><Ico n="cal" /></div>;
   return (
     <div className="ad">
       {rel.slice(0, 2).map((p, i) => (
         <span key={p.id} style={{ display: "contents" }}>
           {i > 0 && <b>VS</b>}
-          <Art type={CATICON[p.cat]} seed={p.id} />
+          {p.image ?   <img className="pimg" src={p.image} alt="" loading="lazy" /> : <Art type={CATICON[p.cat]} seed={p.id} />}
         </span>
       ))}
     </div>
