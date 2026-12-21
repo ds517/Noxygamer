@@ -704,3 +704,5 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 @media(max-width:620px){.pc .art:has(img){aspect-ratio:16/10}}
 .kfd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.kfd>summary::-webkit-details-marker{display:none}.kfd>summary:after{content:"+";font-size:22px;color:var(--mute)}.kfd[open]>summary:after{content:"−"}
 @media(min-width:761px){.kfd>summary{pointer-events:none}.kfd>summary:after{display:none}}
+.pc .art:has(img){position:relative;display:block}
+.pc .art img,.pc .art img.pimg{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px)}
