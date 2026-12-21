@@ -11,6 +11,8 @@ export type FeedRow = {
   url: string;
   image: string | null;
   stock: string | null;
+  currency: string | null;
+  platform: string | null;
 };
 
 /** CSV-tolker som håndterer anførselstegn, linjeskift i felt og valgfri skilletegn (, ; tab |). */
@@ -98,6 +100,8 @@ export function normalize(r: Record<string, string>): FeedRow | null {
     url,
     image: pick(r, ["ImageUrl", "merchant_image_url", "aw_image_url", "image_link", "image", "large_image"]),
     stock: pick(r, ["Instock", "in_stock", "stock_status", "availability", "stock_quantity"]),
+    currency: (pick(r, ["currency", "Currency", "price_currency"]) ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || null,
+    platform: pick(r, ["platform", "Platform", "custom_1", "product_type"]),
   };
 }
 

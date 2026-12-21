@@ -37,6 +37,17 @@ export async function supabaseCatalog(): Promise<Catalog> {
     mp: !!g.multiplayer, f2p: !!g.free_to_play, pegi: g.pegi ?? "", price: g.price_ore == null ? null : kr(g.price_ore), desc: g.description ?? "", cover: g.cover_url, screenshots: g.screenshots ?? [], igdbId: g.igdb_id,
     release: g.release_date,
   }));
+  // Laveste pris per spill fra spillbutikkene (tabellen finnes etter migrering 0005; mangler den, hoppes det over).
+  try {
+    const { data: go } = await db.from("game_offers").select("game_id,price_ore,currency,edition").not("game_id", "is", null).limit(20000);
+    const best = new Map<string, { price: number; currency: string; edition: boolean }>();
+    for (const o of go ?? []) {
+      const cur = best.get(o.game_id);
+      const cand = { price: o.price_ore / 100, currency: o.currency, edition: o.edition };
+      if (!cur || (cur.edition && !cand.edition) || (cur.edition === cand.edition && cand.price < cur.price)) best.set(o.game_id, cand);
+    }
+    for (const g of allGames) { const b = best.get(g.id); if (b) g.from = { price: b.price, currency: b.currency }; }
+  } catch {}
   const articles: Article[] = (arts.data ?? []).map((a: any) => ({
     id: a.id, slug: a.slug, cat: a.category, title: a.title, lead: a.lead, min: a.reading_min, date: String(a.publish_at).slice(0, 10), hue: a.hue ?? "navy",
     rel: a.related_products ?? [], games: a.related_games ?? [], image: a.image_url ?? null, body: a.body ?? [], sources: !!(a.sources && a.sources.length),
@@ -102,4 +113,10 @@ function toProduct(p: any): Product {
 export async function supabaseProductBySlug(slug: string): Promise<Product | null> {
   const { data } = await client().from("product_list").select(PRODUCT_COLS).eq("slug", slug).eq("active", true).maybeSingle();
   return data ? toProduct(data) : null;
+}
+
+export async function supabaseGameOffers(gameId: string) {
+  const { data, error } = await client().from("game_offers").select("title,platform,edition,price_ore,currency,url,updated_at,merchants(name)").eq("game_id", gameId).order("edition").order("price_ore").limit(20);
+  if (error) return [];
+  return (data ?? []).map((o: any) => ({ title: o.title as string, platform: o.platform as string | null, edition: !!o.edition, price: o.price_ore / 100, currency: o.currency as string, url: o.url as string, updatedAt: o.updated_at as string, merchant: o.merchants?.name ?? "Butikk" }));
 }

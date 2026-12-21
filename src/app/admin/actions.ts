@@ -96,7 +96,11 @@ export async function deleteArticle(form: FormData) {
 export async function saveMerchant(form: FormData) {
   await requireAdmin();
   const id = slugify(s(form, "id") || s(form, "name"));
-  const { error } = await serviceClient().from("merchants").upsert({ id, name: s(form, "name"), network: s(form, "network"), feed_url: s(form, "feed_url") || null, active: true });
+  // Feed-adressen kan inneholde en API-nøkkel: et tomt felt ved redigering betyr «behold den lagrede».
+  const feed = s(form, "feed_url");
+  const kind = s(form, "kind") === "games" ? "games" : "hardware";
+  const currency = (s(form, "currency") || "NOK").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "NOK";
+  const { error } = await serviceClient().from("merchants").upsert({ id, name: s(form, "name"), network: s(form, "network"), kind, currency, ...(feed || !s(form, "id") ? { feed_url: feed || null } : {}), active: true });
   redirect(`/admin/butikker?${error ? "feil=" + encodeURIComponent(error.message) : "lagret=1"}`);
 }
 export async function toggleMerchant(form: FormData) {

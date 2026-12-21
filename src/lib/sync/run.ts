@@ -3,6 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { slugify } from "@/lib/slug";
 import { guessCategory, parseFeed, type FeedRow } from "@/lib/sync/parse";
 import { enrichFromIcecat } from "@/lib/sync/icecat";
+import { syncGameOffers } from "@/lib/sync/games-feed";
+import { gunzipSync } from "node:zlib";
 
 /** Server-klient med service_role. Brukes bare i synkjobber, aldri i nettleseren. */
 export function serviceClient(): SupabaseClient {
@@ -16,7 +18,7 @@ const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length
 /* ---------------------------- Butikkfeeder ---------------------------- */
 export async function syncFeeds() {
   const db = serviceClient();
-  const { data: merchants, error } = await db.from("merchants").select("id,name,feed_url").eq("active", true).not("feed_url", "is", null);
+  const { data: merchants, error } = await db.from("merchants").select("id,name,feed_url,kind,currency").eq("active", true).not("feed_url", "is", null);
   if (error) throw error;
   const report: Record<string, { rows: number; matched: number; created: number; error?: string }> = {};
 
@@ -24,7 +26,14 @@ export async function syncFeeds() {
     try {
       const res = await fetch(m.feed_url as string, { headers: { "User-Agent": "NoxygamerBot/1.0 (+https://noxygamer.no/om)" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = parseFeed(await res.text());
+      // Awin leverer ofte gzip-komprimerte filer (uten Content-Encoding), Adtraction vanlig tekst.
+      const buf = Buffer.from(await res.arrayBuffer());
+      const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
+      const rows = parseFeed(text);
+      if (m.kind === "games") {
+        report[m.id] = await syncGameOffers(db, m.id, m.currency ?? "NOK", rows);
+        continue;
+      }
       const seen = new Date().toISOString();
       // 1) Match mot produkter (EAN eller manuell kobling) og opprett nye der kategorien er tydelig. Oppdaterer tilbud.
       const { matched, created, links } = await matchAndCreate(db, m.id, rows);

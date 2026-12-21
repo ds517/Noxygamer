@@ -93,3 +93,9 @@ function relinkArticles(c: Catalog) {
     }).filter((x): x is string => !!x);
   }
 }
+
+export async function getGameOffers(gameId: string) {
+  if (!supabaseEnabled()) return [];
+  const { supabaseGameOffers } = await import("@/lib/data/supabase");
+  return supabaseGameOffers(gameId);
+}

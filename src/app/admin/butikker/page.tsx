@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
     ]);
     counts.set(m.id, { items: a.count ?? 0, offers: b.count ?? 0 });
   }));
-  const edit: any = (ms ?? []).find((m: any) => m.id === rediger) ?? { id: "", name: "", network: "adtraction", feed_url: "" };
+  const edit: any = (ms ?? []).find((m: any) => m.id === rediger) ?? { id: "", name: "", network: "awin", feed_url: "", kind: "hardware", currency: "NOK" };
   return (
     <>
       <div className="khead">
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
             <thead><tr><th>Butikk</th><th>Nettverk</th><th>Varer i feed</th><th>Med pris på siden</th><th>Status</th><th /></tr></thead>
             <tbody>{ms.map((m: any) => (
               <tr key={m.id}>
-                <td><b>{m.name}</b><br /><span className="sm mute">{m.feed_url ? "Feed-adresse lagt inn" : "Mangler feed-adresse"}</span></td>
+                <td><b>{m.name}</b><br /><span className="sm mute">{m.kind === "games" ? "Spillbutikk" : "Utstyr"} · {m.currency ?? "NOK"} · {m.feed_url ? "feed lagt inn" : "mangler feed-adresse"}</span></td>
                 <td className="sm">{m.network}</td>
                 <td>{counts.get(m.id)?.items ?? 0}</td>
                 <td>{counts.get(m.id)?.offers ?? 0}</td>
@@ -54,7 +54,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
             <label className="field">Navn på siden<input type="text" name="name" defaultValue={edit.name} required placeholder="Komplett" /></label>
             <label className="field">Nettverk<select name="network" defaultValue={edit.network}><option value="adtraction">Adtraction</option><option value="awin">Awin</option><option value="direct">Direkte avtale</option></select></label>
           </div>
-          <label className="field">Feed-adresse <span className="mute">– kopieres fra Adtraction/Awin (CSV eller XML). Lenkene i feeden er allerede affiliate-lenker.</span><input type="text" name="feed_url" defaultValue={edit.feed_url ?? ""} placeholder="https://…" /></label>
+          <div className="arow">
+            <label className="field">Type butikk<select name="kind" defaultValue={edit.kind ?? "hardware"}><option value="hardware">Utstyr og komponenter (vises på produktene)</option><option value="games">Spill og spillkoder (vises på spillsidene)</option></select></label>
+            <label className="field">Valuta i feeden<select name="currency" defaultValue={edit.currency ?? "NOK"}><option>NOK</option><option>SEK</option><option>DKK</option><option>EUR</option></select></label>
+          </div>
+          <label className="field">Feed-adresse <span className="mute">– kopieres fra Adtraction/Awin (CSV eller XML). Lenkene i feeden er allerede affiliate-lenker.</span><input type="text" name="feed_url" autoComplete="off" placeholder={edit.feed_url ? "Lagret (skjult). La stå tomt for å beholde." : "https://…"} /></label>
           <div className="pdact"><button className="btn" type="submit">Lagre</button>{edit.id && <a className="btn ghost" href="/admin/butikker">Avbryt</a>}</div>
         </form>
       </section>

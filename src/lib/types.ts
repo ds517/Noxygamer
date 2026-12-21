@@ -61,6 +61,7 @@ export type Game = {
   release?: string | null; // utgivelsesdato (ISO), når den er kjent
   screenshots: string[];
   igdbId: number | null;
+  from?: { price: number; currency: string } | null; // laveste pris hos spillbutikker (standardutgave)
 };
 
 export type Upcoming = { name: string; date: string; plat: string[]; slug?: string; cover?: string | null };
