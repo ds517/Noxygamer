@@ -24,8 +24,8 @@ const KEY: Record<string, [string, string, string, number][]> = {
 };
 
 /** Retning for rader i fulle datablad, ut fra navnet på egenskapen. */
-const LOWER = /vekt|weight|strømforbruk|power consumption|\btdp\b|støy|noise|responstid|response time|latens|latency|tykkelse|thickness/i;
-const HIGHER = /kapasitet|capacity|minne|memory|hastighet|speed|frekvens|frequency|oppdatering|refresh|lysstyrke|brightness|\bdpi\b|\bcpi\b|batteri|battery|kjerner|cores|tråder|threads|cache|kontrast|contrast|båndbredde|bandwidth|polling|akselerasjon|acceleration|garanti|warranty/i;
+export const LOWER = /vekt|weight|strømforbruk|power consumption|\btdp\b|støy|noise|responstid|response time|latens|latency|tykkelse|thickness/i;
+export const HIGHER = /kapasitet|capacity|minne|memory|hastighet|speed|frekvens|frequency|oppdatering|refresh|lysstyrke|brightness|\bdpi\b|\bcpi\b|batteri|battery|kjerner|cores|tråder|threads|cache|kontrast|contrast|båndbredde|bandwidth|polling|akselerasjon|acceleration|garanti|warranty/i;
 
 type Sheet = [string, [string, string][]][];
 const num = (v: string) => {
@@ -88,7 +88,7 @@ export function CompareTool({ cats, products, demo }: { cats: Category[]; produc
   const brands = useMemo(() => [...new Set(pool.map((p) => p.brand))].sort(), [pool]);
   const models = useMemo(() => {
     const cnt = new Map<string, number>();
-    for (const p of pool) { const m = p.sub?.split(" · ")[0]; if (m && m.length < 30) cnt.set(m, (cnt.get(m) ?? 0) + 1); }
+    for (const p of pool) { const m = p.sub?.split(" · ")[0]; if (m && m.length < 30 && !/^(forretning|spilling|gaming|business|kontor|universal)$/i.test(m)) cnt.set(m, (cnt.get(m) ?? 0) + 1); }
     const list = [...cnt].filter(([, k]) => k > 1).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([m]) => m);
     return list.length > 1 ? list : [];
   }, [pool]);
@@ -129,12 +129,13 @@ export function CompareTool({ cats, products, demo }: { cats: Category[]; produc
       }
     });
     for (const g of order) {
-      const rows = [...map.get(g)!].map(([l, vs]) => ({ l, vs, same: vs.every((v) => v === vs[0]), b: bestIndex(vs.map((v) => (v === "–" ? undefined : v)), LOWER.test(l) ? -1 : HIGHER.test(l) ? 1 : vs.every((v) => v === "Ja" || v === "Nei" || v === "–") ? 2 : 0) }));
+      if (/datainnpakking|emballasje|logistikk|bærekraft|sertifikat|packag|logistic|sustainab/i.test(g)) continue;
+      // Produsentdata kan ha feil enheter, så «Best» settes bare på nøkkeltallene våre. Her markeres bare forskjeller.
+      const rows = [...map.get(g)!].map(([l, vs]) => ({ l, vs, same: vs.every((v) => v === vs[0]), b: -1 }));
       groups.push({ name: g, rows });
     }
   }
-  const wins = items.map((_, i) => keyRows.filter((r) => r.b === i).length + groups.reduce((a, g) => a + g.rows.filter((r) => r.b === i).length, 0));
-  const leader = n > 1 && Math.max(...wins) > 0 && wins.filter((w) => w === Math.max(...wins)).length === 1 ? wins.indexOf(Math.max(...wins)) : -1;
+  const leader = -1;
   const diffCount = keyRows.filter((r) => !r.same).length + groups.reduce((a, g) => a + g.rows.filter((r) => !r.same).length, 0);
 
   const slugs = items.map((p) => p.slug).join(",");
@@ -151,7 +152,7 @@ export function CompareTool({ cats, products, demo }: { cats: Category[]; produc
   const pick = (catId: string, re: RegExp) => products.filter((p) => p.cat === catId && p.image && re.test(`${p.name} ${p.sub ?? ""}`) && !/bundle|\+/i.test(p.name)).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0))[0];
   const popular = ([
     ["skjermkort", /rtx 5080\b/i, /rtx 5070 ?ti\b/i], ["skjermkort", /rx 9070 ?xt/i, /rtx 5070 ?ti\b/i], ["skjermkort", /rtx 5070\b(?! ?ti)/i, /rx 9070\b(?! ?xt)/i],
-    ["prosessorer", /9800x3d/i, /7800x3d/i], ["konsoller", /playstation 5 pro|ps5 pro/i, /switch 2/i], ["skjermer", /oled/i, /ips/i],
+    ["prosessorer", /9800x3d/i, /7800x3d/i], ["konsoller", /playstation 5 pro|ps5 pro/i, /switch 2/i]
   ] as [string, RegExp, RegExp][]).map(([k, a, b]) => [pick(k, a), pick(k, b)]).filter((x) => x[0] && x[1] && x[0].id !== x[1].id) as Product[][];
 
   const showPicker = picking || n < 2;
@@ -253,7 +254,7 @@ export function CompareTool({ cats, products, demo }: { cats: Category[]; produc
               </tbody>
             </table>
           </div>
-          <p className="sm mute" style={{ margin: "12px 0 0" }}>{demo && <><Demo /> Eksempeldata. </>}«Best» markeres bare der en verdi er entydig bedre (f.eks. lavere vekt eller høyere oppdateringsfrekvens). Spesifikasjoner fra produsentene via Open Icecat.</p>
+          <p className="sm mute" style={{ margin: "12px 0 0" }}>{demo && <><Demo /> Eksempeldata. </>}«Best» markeres i nøkkeltallene der en verdi er entydig bedre. Rader med forskjeller har rød kant. Spesifikasjoner fra produsentene via Open Icecat.</p>
         </section>
       )}
 

@@ -647,3 +647,6 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .frev svg{width:20px;height:20px;flex:none;margin-top:2px}
 .frev .ok{background:var(--grn)}.frev .ok svg{color:#16a34a}.frev .bad{background:var(--orsoft)}.frev .bad svg{color:var(--or)}
 @media(max-width:760px){.thero,.fstart{grid-template-columns:1fr}.fopts{grid-template-columns:1fr}.frhead{grid-template-columns:1fr;justify-items:start}.fscore{width:120px;height:120px}.fbars div{grid-template-columns:minmax(0,1fr) 90px 40px}.fo{padding:14px;min-height:60px}}
+.cslot.empty{min-height:170px}.cslots:has(.cslot:not(.empty)) .cslot.empty{min-height:270px}
+@media(max-width:560px){.cslot.empty{min-height:120px}}
+.ctab2 tbody tr:not(.same):not(.gh) .sth{box-shadow:inset 3px 0 0 var(--red)}
