@@ -739,7 +739,7 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .bstat.ok{background:var(--grn);color:var(--grnk)}.bstat.warn{background:var(--orsoft);color:var(--or)}.bstat.bad{background:var(--redsoft);color:var(--red)}
 .bchecks{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
 .bchecks li{display:flex;gap:8px;align-items:flex-start}.bchecks svg{width:18px;height:18px;flex:none;margin-top:2px}
-.bchecks .ok svg{color:#16a34a}.bchecks .warn svg{color:var(--or)}.bchecks .bad{color:var(--red);font-weight:600}.bchecks .bad svg{color:var(--red)}
+.bchecks .c-ok svg{color:#16a34a}.bchecks .c-warn svg{color:var(--or)}.bchecks .c-bad{color:var(--red);font-weight:600}.bchecks .c-bad svg{color:var(--red)}
 .bpbar{position:relative;height:12px;border-radius:99px;background:var(--line);overflow:visible;margin:6px 0 14px}
 .bpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16a34a,var(--or),var(--red))}
 .bpbar em{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}

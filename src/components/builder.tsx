@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { pkr } from "@/lib/calc";
-import { CASES, COOLERS, CPU_CLASS, GPU_CLASS, MOBOS, PSUS, RAMS, sockOf, type Case, type Cooler, type Mobo, type Psu, type Ram, type Sock } from "@/lib/parts";
+import { CASES, COOLERS, CPUS, CPU_CLASS, GPU_CLASS, MOBOS, PSUS, RAMS, sockOf, type Case, type Cooler, type Mobo, type Psu, type Ram, type Sock } from "@/lib/parts";
 import type { Product } from "@/lib/types";
 import { useStore } from "@/components/store";
 import { Ico } from "@/components/svg";
@@ -33,16 +33,21 @@ const dec = (s: string): Build => { try { return JSON.parse(decodeURIComponent(e
 
 export function PcBuilder2({ products }: { products: Product[] }) {
   const { toast } = useStore();
-  const cpus = useMemo(() => products.filter((p) => p.cat === "prosessorer" && cpuSock(p)), [products]);
+  // Katalogprosessorer (bare stasjonære spillprosessorer, ikke lavstrømsutgaver) + vår liste over populære modeller.
+  const cpus = useMemo(() => {
+    const cat = products.filter((p) => p.cat === "prosessorer" && cpuSock(p) && !/\d{4,5}[te]\b|pro \d{4}g|\d{4}ge\b/i.test(p.name));
+    const cur: Product[] = CPUS.map((c) => ({ id: c.id, slug: "", name: c.name, brand: c.brand, cat: "prosessorer", price: 0, image: null, s: { sock: c.sock, cores: c.cores, boost: c.boost, tdp: c.tdp }, pros: [], cons: [], idx: 0, hot: 10 } as unknown as Product));
+    return [...cur, ...cat.filter((p) => !CPUS.some((c) => p.name.toLowerCase().includes(c.name.toLowerCase().replace(/^core /, ""))))];
+  }, [products]);
   const gpus = useMemo(() => products.filter((p) => p.cat === "skjermkort" && gpuClass(p)), [products]);
   const ssds = useMemo(() => products.filter((p) => p.cat === "lagring"), [products]);
   const pick = (list: Product[], re: RegExp) => list.filter((p) => re.test(`${p.name} ${p.sub ?? ""}`)).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0))[0]?.id;
 
   const PRESETS: [string, string, Build][] = [
-    ["Budsjett 1080p", "Mye spill for pengene", { cpu: pick(cpus, /9600x|7600/i), cooler: "k-pa120se", mobo: "m-b650m-mortar", ram: "r-fury-32-6000", gpu: pick(gpus, /rtx 5060 ?ti|rx 9060 ?xt/i), ssd: pick(ssds, /1 ?tb/i), psu: "p-pp12m-750", case: "c-h5flow" }],
-    ["1440p allround", "Søtpunktet for de fleste", { cpu: pick(cpus, /9800x3d|7800x3d/i), cooler: "k-pa120se", mobo: "m-b650-tomahawk", ram: "r-ven-32-6000", gpu: pick(gpus, /rx 9070 ?xt|rtx 5070 ?ti/i), ssd: pick(ssds, /2 ?tb/i), psu: "p-rm850x", case: "c-lancool216" }],
-    ["4K entusiast", "Maks ytelse, ingen kompromiss", { cpu: pick(cpus, /9800x3d|9950x3d/i), cooler: "k-lf3-360", mobo: "m-x870e-e", ram: "r-tz5-64-6000", gpu: pick(gpus, /rtx 5090|rtx 5080/i), ssd: pick(ssds, /4 ?tb|2 ?tb/i), psu: "p-rm1000x", case: "c-o11evo" }],
-    ["Kompakt ITX", "Liten maskin med stor ytelse", { cpu: pick(cpus, /9800x3d|7800x3d/i), cooler: "k-lf3-240", mobo: "m-b650i-ultra", ram: "r-fury-32-6000", gpu: pick(gpus, /sff.*5070|5070.*sff|rtx 5070\b/i), ssd: pick(ssds, /2 ?tb/i), psu: "p-sf750", case: "c-nr200p" }],
+    ["Budsjett 1080p", "Mye spill for pengene", { cpu: "c-9600x", cooler: "k-pa120se", mobo: "m-b650m-mortar", ram: "r-fury-32-6000", gpu: pick(gpus, /rtx 5060 ?ti|rx 9060 ?xt/i), ssd: pick(ssds, /1 ?tb/i), psu: "p-pp12m-750", case: "c-h5flow" }],
+    ["1440p allround", "Søtpunktet for de fleste", { cpu: "c-9800x3d", cooler: "k-pa120se", mobo: "m-b650-tomahawk", ram: "r-ven-32-6000", gpu: pick(gpus, /rx 9070 ?xt|rtx 5070 ?ti/i), ssd: pick(ssds, /2 ?tb/i), psu: "p-rm850x", case: "c-lancool216" }],
+    ["4K entusiast", "Maks ytelse, ingen kompromiss", { cpu: "c-9800x3d", cooler: "k-lf3-360", mobo: "m-x870e-e", ram: "r-tz5-64-6000", gpu: pick(gpus, /rtx 5090|rtx 5080/i), ssd: pick(ssds, /4 ?tb|2 ?tb/i), psu: "p-rm1000x", case: "c-o11evo" }],
+    ["Kompakt ITX", "Liten maskin med stor ytelse", { cpu: "c-7800x3d", cooler: "k-lf3-240", mobo: "m-b650i-ultra", ram: "r-fury-32-6000", gpu: pick(gpus, /sff.*5070|5070.*sff|rtx 5070\b/i), ssd: pick(ssds, /2 ?tb/i), psu: "p-sf750", case: "c-nr200p" }],
   ];
 
   const [b, setB] = useState<Build>({});
@@ -74,8 +79,8 @@ export function PcBuilder2({ products }: { products: Product[] }) {
     setGpuLen(null);
     if (!gpu) return;
     fetch(`/api/spesifikasjoner?ids=${gpu.id}`).then((r) => r.json()).then((d) => {
-      const rows: [string, string][] = (d[gpu.id] ?? []).flatMap((g: [string, [string, string][]]) => g[1]);
-      const mm = rows.filter(([k]) => /dybde|depth|lengde|length|bredde|width/i.test(k)).map(([, v]) => { const m = String(v).replace(",", ".").match(/([\d.]+)\s*(mm|cm)/i); return m ? +m[1] * (m[2].toLowerCase() === "cm" ? 10 : 1) : 0; });
+      const rows: [string, string][] = (d[gpu.id] ?? []).filter((g: [string, unknown]) => !/pakk|packag|emballasje|logisti|innpakning/i.test(g[0])).flatMap((g: [string, [string, string][]]) => g[1]);
+      const mm = rows.filter(([k]) => /dybde|depth|lengde|length|bredde|width/i.test(k) && !/pakke|package|emballasje|eske|karton|pall/i.test(k)).map(([, v]) => { const m = String(v).replace(",", ".").match(/([\d.]+)\s*(mm|cm)/i); return m ? +m[1] * (m[2].toLowerCase() === "cm" ? 10 : 1) : 0; });
       const len = Math.max(0, ...mm);
       setGpuLen(len > 120 && len < 450 ? Math.round(len) : null);
     }).catch(() => {});
@@ -129,7 +134,7 @@ export function PcBuilder2({ products }: { products: Product[] }) {
 
   const itemsFor = (k: Slot): Item[] => {
     const m = (x: [boolean, string?]) => ({ ok: x[0], why: x[1] });
-    if (k === "cpu") return cpus.map((p) => ({ id: p.id, name: p.name, brand: p.brand, sub: [cpuSock(p), p.s.cores && `${p.s.cores} kjerner`, p.s.boost && `${p.s.boost} GHz`].filter(Boolean).join(" · "), image: p.image, price: p.price, href: `/produkt/${p.slug}`, ...m(okCpu(p)) }));
+    if (k === "cpu") return cpus.map((p) => ({ id: p.id, name: p.name, brand: p.brand, sub: [cpuSock(p), p.s.cores && (/\D/.test(String(p.s.cores)) ? p.s.cores : `${p.s.cores} kjerner`), p.s.boost && `opptil ${String(p.s.boost).replace(".", ",")} GHz`, p.s.tdp && `${p.s.tdp} W`].filter(Boolean).join(" · "), image: p.image, price: p.slug ? p.price : undefined, href: p.slug ? `/produkt/${p.slug}` : undefined, ...m(okCpu(p)) }));
     if (k === "gpu") return gpus.map((p) => ({ id: p.id, name: p.name, brand: p.brand, sub: p.sub ?? "", image: p.image, price: p.price, href: `/produkt/${p.slug}`, ...m(okGpu(p)) }));
     if (k === "ssd" || k === "ssd2") return ssds.map((p) => ({ id: p.id, name: p.name, brand: p.brand, sub: p.sub ?? "", image: p.image, price: p.price, href: `/produkt/${p.slug}`, ok: true }));
     if (k === "mobo") return MOBOS.map((x) => ({ id: x.id, name: x.name, brand: x.brand, sub: `${x.sock} · ${x.chipset} · ${x.ff} · ${x.mem}${x.wifi ? " · WiFi" : ""}`, ...m(okMobo(x)) }));
@@ -198,7 +203,7 @@ export function PcBuilder2({ products }: { products: Product[] }) {
         <aside className="bside">
           <section className="panel">
             <div className="ph"><h2>Kompatibilitet</h2><span className={`bstat ${bad ? "bad" : warn ? "warn" : "ok"}`}>{bad ? `${bad} problem` : warn ? `${warn} merknader` : checks.length ? "Alt passer" : "Velg deler"}</span></div>
-            <ul className="bchecks">{checks.map(([l, t]) => <li key={t} className={l}><Ico n={l === "ok" ? "check" : "warn"} />{t}</li>)}</ul>
+            <ul className="bchecks">{checks.map(([l, t]) => <li key={t} className={`c-${l}`}><Ico n={l === "ok" ? "check" : "warn"} />{t}</li>)}</ul>
           </section>
           <section className="panel">
             <div className="ph"><h2>Strøm</h2><span className="sm mute">estimat</span></div>

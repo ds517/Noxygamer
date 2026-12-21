@@ -102,3 +102,24 @@ export const sockOf = (v: unknown): Sock | null => {
   if (/1700/.test(t)) return "LGA1700";
   return null;
 };
+
+/** Populære spillprosessorer (spesifikasjoner fra AMD og Intel). Brukes i byggeren i tillegg til katalogen. */
+export type Cpu = { id: string; name: string; brand: string; sock: Sock; cores: string; boost: number; tdp: number };
+export const CPUS: Cpu[] = [
+  { id: "c-9800x3d", name: "Ryzen 7 9800X3D", brand: "AMD", sock: "AM5", cores: "8 kjerner / 16 tråder", boost: 5.2, tdp: 120 },
+  { id: "c-9950x3d", name: "Ryzen 9 9950X3D", brand: "AMD", sock: "AM5", cores: "16 kjerner / 32 tråder", boost: 5.7, tdp: 170 },
+  { id: "c-9900x3d", name: "Ryzen 9 9900X3D", brand: "AMD", sock: "AM5", cores: "12 kjerner / 24 tråder", boost: 5.5, tdp: 120 },
+  { id: "c-7800x3d", name: "Ryzen 7 7800X3D", brand: "AMD", sock: "AM5", cores: "8 kjerner / 16 tråder", boost: 5.0, tdp: 120 },
+  { id: "c-9700x", name: "Ryzen 7 9700X", brand: "AMD", sock: "AM5", cores: "8 kjerner / 16 tråder", boost: 5.5, tdp: 65 },
+  { id: "c-9600x", name: "Ryzen 5 9600X", brand: "AMD", sock: "AM5", cores: "6 kjerner / 12 tråder", boost: 5.4, tdp: 65 },
+  { id: "c-7600x", name: "Ryzen 5 7600X", brand: "AMD", sock: "AM5", cores: "6 kjerner / 12 tråder", boost: 5.3, tdp: 105 },
+  { id: "c-7600", name: "Ryzen 5 7600", brand: "AMD", sock: "AM5", cores: "6 kjerner / 12 tråder", boost: 5.1, tdp: 65 },
+  { id: "c-5700x3d", name: "Ryzen 7 5700X3D", brand: "AMD", sock: "AM4", cores: "8 kjerner / 16 tråder", boost: 4.1, tdp: 105 },
+  { id: "c-5600x", name: "Ryzen 5 5600X", brand: "AMD", sock: "AM4", cores: "6 kjerner / 12 tråder", boost: 4.6, tdp: 65 },
+  { id: "c-285k", name: "Core Ultra 9 285K", brand: "Intel", sock: "LGA1851", cores: "24 kjerner (8P + 16E)", boost: 5.7, tdp: 125 },
+  { id: "c-265k", name: "Core Ultra 7 265K", brand: "Intel", sock: "LGA1851", cores: "20 kjerner (8P + 12E)", boost: 5.5, tdp: 125 },
+  { id: "c-245k", name: "Core Ultra 5 245K", brand: "Intel", sock: "LGA1851", cores: "14 kjerner (6P + 8E)", boost: 5.2, tdp: 125 },
+  { id: "c-14900k", name: "Core i9-14900K", brand: "Intel", sock: "LGA1700", cores: "24 kjerner (8P + 16E)", boost: 6.0, tdp: 125 },
+  { id: "c-14700k", name: "Core i7-14700K", brand: "Intel", sock: "LGA1700", cores: "20 kjerner (8P + 12E)", boost: 5.6, tdp: 125 },
+  { id: "c-14600k", name: "Core i5-14600K", brand: "Intel", sock: "LGA1700", cores: "14 kjerner (6P + 8E)", boost: 5.3, tdp: 125 },
+];
