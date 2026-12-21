@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { FINDERS } from "@/lib/finders";
 import Link from "next/link";
 import "./globals.css";
 import { getCatalog } from "@/lib/data";
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     products: [], // lastes ved behov fra /api/sok
     games: [],
     articles: c.articles.map(({ slug, title, cat }) => ({ slug, title, cat })),
-    quizzes: c.quizzes.map(({ id, title }) => ({ id, title })),
+    quizzes: FINDERS.map(({ id, title }) => ({ id, title })),
     upcoming: c.upcoming.map(({ name, date }) => ({ name, date })),
   };
   return (

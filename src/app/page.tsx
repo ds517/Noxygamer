@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CATICON, art } from "@/lib/art";
 import { chg, exactDate, daysUntil, dealP, demoHistory, fdate, kr } from "@/lib/calc";
 import { getCatalog } from "@/lib/data";
+import { FINDERS, finderMeta } from "@/lib/finders";
 import type { Catalog, Product } from "@/lib/types";
 import { ArticleArt, PcbCard, QuizCard, Spark } from "@/components/blocks";
 import { ArticleCard } from "@/components/cards";
@@ -134,7 +135,7 @@ export default async function Home() {
 
       <section className="panel">
         <div className="ph"><h2><Ico n="quiz" />Tester og produktfinnere</h2><Link className="more" href="/tester">Alle tester <Ico n="arrow" /></Link></div>
-        <div className="quizgrid">{c.quizzes.map((q) => <QuizCard key={q.id} q={q} />)}<PcbCard /></div>
+        <div className="quizgrid">{FINDERS.slice(0, 7).map(finderMeta).map((q) => <QuizCard key={q.id} q={q} />)}<PcbCard /></div>
       </section>
 
       <section className="row2b">

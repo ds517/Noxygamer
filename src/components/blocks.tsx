@@ -60,23 +60,23 @@ export function ArticleArt({ a, c }: { a: Article; c: ArtSrc }) {
   );
 }
 
-const QICON: Record<string, string> = { konsoll: "console", headset: "headset", laptop: "laptop", gamer: "trophy", spill: "pad", oppsett: "monitor", kunnskap: "quiz" };
-export function QuizCard({ q }: { q: Quiz }) {
+/** Kort for en test eller produktfinner. */
+export function QuizCard({ q }: { q: { id: string; title: string; desc: string; icon?: string; tag?: string; n?: number; min?: number } }) {
   return (
     <Link className="qc" href={`/tester/${q.id}`}>
-      <span className="qi"><Ico n={QICON[q.id] ?? "quiz"} /></span>
+      <span className="qtop"><span className="qi"><Ico n={q.icon ?? "quiz"} /></span>{q.tag && <span className="qtag">{q.tag}</span>}</span>
       <h3>{q.title}</h3>
       <p className="sm mute">{q.desc}</p>
-      <span className="more sm">Start <Ico n="arrow" /></span>
+      <span className="qfoot">{q.n ? <span className="sm mute">{q.n} spørsmål · {q.min} min</span> : <span />}<span className="more sm">Start <Ico n="arrow" /></span></span>
     </Link>
   );
 }
 export const PcbCard = () => (
   <Link className="qc dark" href="/pc-bygger">
-    <span className="qi"><Ico n="wrench" /></span>
+    <span className="qtop"><span className="qi"><Ico n="wrench" /></span><span className="qtag">Verktøy</span></span>
     <h3>Bygg din ideelle gaming-PC</h3>
     <p className="sm">Velg deler, sjekk kompatibilitet og strømbehov.</p>
-    <span className="more sm">Åpne <Ico n="arrow" /></span>
+    <span className="qfoot"><span /><span className="more sm">Åpne <Ico n="arrow" /></span></span>
   </Link>
 );
 

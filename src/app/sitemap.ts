@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { FINDERS } from "@/lib/finders";
 import { getCatalog } from "@/lib/data";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://noxygamer.no";
@@ -15,6 +16,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...c.products.map((p) => ({ url: `${SITE}/produkt/${p.slug}`, lastModified: now })),
     ...c.games.map((g) => ({ url: `${SITE}/spill/${g.slug}`, lastModified: now })),
     ...c.articles.map((a) => ({ url: `${SITE}/nyheter/${a.slug}`, lastModified: new Date(a.date) })),
-    ...c.quizzes.map((q) => ({ url: `${SITE}/tester/${q.id}`, lastModified: now })),
+    ...FINDERS.map((q) => ({ url: `${SITE}/tester/${q.id}`, lastModified: now })),
   ];
 }
