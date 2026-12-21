@@ -697,3 +697,4 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .toc li{margin:3px 0;break-inside:avoid}.toc a{color:var(--ink)}
 .tldr{background:var(--redsoft);border-radius:16px;padding:4px 20px 12px;margin:16px 0}
 @media(max-width:640px){.toc ol{columns:1}.article p{font-size:17px}}
+@media(max-width:560px){.cslots:has(.cslot:not(.empty)) .cslot.empty{min-height:110px}.cslot.empty:disabled{display:none}.cslot .plus{width:38px;height:38px;font-size:22px}}
