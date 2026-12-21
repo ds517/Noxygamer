@@ -39,7 +39,7 @@ export default async function Home() {
   const demo = !c.live.products;
   const catNames = Object.fromEntries(c.categories.map((x) => [x.id, x.name]));
   const groups = Object.fromEntries(c.categories.map((x) => [x.id, x.group]));
-  const g5080 = find(c, "GeForce RTX 5080"), g5070 = find(c, "GeForce RTX 5070 Ti"), ps5 = find(c, "PlayStation 5 Pro"), xsx = find(c, "Xbox Series X");
+  const g5080 = find(c, "GeForce RTX 5080") ?? photo(c, "skjermkort", /rtx 5080\b/i), g5070 = find(c, "GeForce RTX 5070 Ti") ?? photo(c, "skjermkort", /rtx 5070 ?ti\b/i), ps5 = find(c, "PlayStation 5 Pro") ?? photo(c, "konsoller", /playstation 5 pro|ps5 pro/i), xsx = find(c, "Xbox Series X") ?? photo(c, "konsoller", /xbox series x/i) ?? photo(c, "konsoller", /switch 2/i);
   const a1 = c.articles.find((a) => a.id === "a1"), a5 = c.articles.find((a) => a.id === "a5");
 
   const slides = [
