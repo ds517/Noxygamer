@@ -13,6 +13,8 @@ export type FeedRow = {
   stock: string | null;
   currency: string | null;
   platform: string | null;
+  /** Førpris / veiledende pris fra butikken (0 = ukjent). */
+  oldPriceOre: number;
 };
 
 /** CSV-tolker som håndterer anførselstegn, linjeskift i felt og valgfri skilletegn (, ; tab |). */
@@ -100,6 +102,7 @@ export function normalize(r: Record<string, string>): FeedRow | null {
     url,
     image: pick(r, ["ImageUrl", "merchant_image_url", "aw_image_url", "image_link", "image", "large_image"]),
     stock: pick(r, ["Instock", "in_stock", "stock_status", "availability", "stock_quantity"]),
+    oldPriceOre: priceToOre(pick(r, ["rrp_price", "product_price_old", "old_price", "original_price", "regular_price", "was_price"])),
     currency: (pick(r, ["currency", "Currency", "price_currency"]) ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || null,
     platform: pick(r, ["platform", "Platform", "custom_1", "product_type"]),
   };

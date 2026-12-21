@@ -61,6 +61,21 @@ export async function GET(req: Request) {
       }
       return Response.json(out);
     }
+    if (what === "feedpeek") {
+      // Statistikk over en butikkfeed (uten å vise adressen): hvor mange har førpris, rabatt osv.
+      const db = serviceClient();
+      const { data: m } = await db.from("merchants").select("feed_url").eq("kind", "games").limit(1).maybeSingle();
+      if (!m?.feed_url) return Response.json({ error: "fant ikke butikken" });
+      const { gunzipSync } = await import("node:zlib");
+      const { parseFeed, parseCsv } = await import("@/lib/sync/parse");
+      const buf = Buffer.from(await (await fetch(m.feed_url)).arrayBuffer());
+      const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
+      const raw = parseCsv(text);
+      const rows = parseFeed(text);
+      const filled = (k: string) => raw.filter((r) => r[k] && r[k] !== "0" && r[k] !== "0.00").length;
+      const withOld = rows.filter((r) => r.oldPriceOre > r.priceOre);
+      return Response.json({ rows: rows.length, cols: Object.keys(raw[0] ?? {}).filter((k) => filled(k) > 0).map((k) => `${k}:${filled(k)}`), withOld: withOld.length, sample: withOld.slice(0, 5).map((r) => [r.name, r.priceOre, r.oldPriceOre, r.currency]), sampleRow: Object.fromEntries(Object.entries(raw[0] ?? {}).filter(([k, v]) => v && !/deep_link|url|link/i.test(k)).map(([k, v]) => [k, String(v).slice(0, 80)])) });
+    }
     if (what === "weekly") {
       const r = await (await import("@/lib/polls")).ensureWeeklyPoll(serviceClient());
       revalidatePath("/", "layout");
