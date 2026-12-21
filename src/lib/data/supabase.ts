@@ -140,3 +140,22 @@ export async function supabaseGameOffers(gameId: string) {
     return { title: o.title as string, platform: o.platform as string | null, edition: !!o.edition, price: toNok(o.price_ore / 100, oc, rates), currency: "NOK", origPrice: o.price_ore / 100, origCurrency: oc, url: o.url as string, updatedAt: o.updated_at as string, merchant: o.merchants?.name ?? "Butikk" };
   }).sort((a, b) => Number(a.edition) - Number(b.edition) || a.price - b.price);
 }
+
+export type GameDeal = { title: string; platform: string | null; gameId: string | null; price: number; was: number | null; pct: number | null; url: string; image: string | null; merchant: string };
+/** Spilltilbud: målte prisfall (game_deals) og rimelige koder for spill vi har sider for. */
+export async function supabaseGameDeals(): Promise<{ drops: GameDeal[]; cheap: GameDeal[] }> {
+  const db = client();
+  const rates = await nokRates();
+  const { data: ms } = await db.from("merchants").select("id,name");
+  const mname = (id: string) => (ms ?? []).find((m: { id: string; name: string }) => m.id === id)?.name ?? "Butikk";
+  const conv = (o: any, was?: number | null): GameDeal => ({ title: o.title, platform: o.platform, gameId: o.game_id, price: toNok(o.price_ore / 100, o.currency, rates), was: was ? toNok(was / 100, o.currency, rates) : null, pct: o.pct ?? null, url: o.url, image: o.image_url, merchant: mname(o.merchant_id) });
+  let drops: GameDeal[] = [];
+  try {
+    const { data, error } = await db.from("game_deals").select("*").eq("edition", false).order("pct").limit(60);
+    if (!error) drops = (data ?? []).map((o: any) => conv(o, o.max_ore));
+  } catch {}
+  const { data: c } = await db.from("game_offers").select("title,platform,game_id,price_ore,currency,url,image_url,merchant_id").not("game_id", "is", null).eq("edition", false).order("price_ore").limit(200);
+  const seen = new Set<string>();
+  const cheap = (c ?? []).filter((o: any) => (seen.has(o.game_id) ? false : (seen.add(o.game_id), true))).map((o: any) => conv(o));
+  return { drops, cheap };
+}

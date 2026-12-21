@@ -55,6 +55,12 @@ export async function syncGameOffers(db: SupabaseClient, merchantId: string, cur
     const { error: e } = await db.from("game_offers").upsert(out.slice(i, i + 500), { onConflict: "merchant_id,external_id" });
     if (e) throw e;
   }
+  // Dagens pris i historikken (tabellen kommer med migrering 0006; mangler den, hoppes det over).
+  const day = seen.slice(0, 10);
+  for (let i = 0; i < out.length; i += 500) {
+    const { error: e } = await db.from("game_offer_prices").upsert(out.slice(i, i + 500).map((o) => ({ merchant_id: o.merchant_id, external_id: o.external_id, day, price_ore: o.price_ore })), { onConflict: "merchant_id,external_id,day" });
+    if (e) break;
+  }
   // Varer som har forsvunnet fra feeden fjernes.
   await db.from("game_offers").delete().eq("merchant_id", merchantId).lt("updated_at", seen);
   return { rows: rows.length, matched, created: 0 };

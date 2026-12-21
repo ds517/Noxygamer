@@ -99,3 +99,13 @@ export async function getGameOffers(gameId: string) {
   const { supabaseGameOffers } = await import("@/lib/data/supabase");
   return supabaseGameOffers(gameId);
 }
+
+export async function getGameDeals() {
+  if (!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) return { drops: [], cheap: [] };
+  try {
+    const { supabaseGameDeals } = await import("@/lib/data/supabase");
+    return await supabaseGameDeals();
+  } catch {
+    return { drops: [], cheap: [] };
+  }
+}
