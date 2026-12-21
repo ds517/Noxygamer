@@ -48,6 +48,19 @@ export async function GET(req: Request) {
       }
       return Response.json(out);
     }
+    if (what === "raw") {
+      // Bildeinfo rett fra Icecat for gitte produkter (slug-liste), for å skille logoer fra produktbilder.
+      const slugs = (u.searchParams.get("s") ?? "").split(",").filter(Boolean);
+      const { data } = await serviceClient().from("products").select("slug,icecat_id,image_url").in("slug", slugs);
+      const out = [];
+      for (const r of data ?? []) {
+        const res = await fetch(`https://live.icecat.biz/api?lang=EN&shopname=${encodeURIComponent(process.env.ICECAT_SHOPNAME!)}&icecat_id=${r.icecat_id}&content=Image,Gallery`, { headers: { Accept: "application/json" }, cache: "no-store" });
+        const d = res.ok ? (await res.json())?.data : null;
+        const slim = (x: any) => x && Object.fromEntries(Object.entries(x).filter(([k]) => !/^(Pic|HighPic|LowPic|ThumbPic|Pic500x500|Pic\d+)$/.test(k) || k === "Pic500x500"));
+        out.push({ slug: r.slug, image: r.image_url, status: res.status, Image: slim(d?.Image), Gallery: (d?.Gallery ?? []).slice(0, 4).map(slim) });
+      }
+      return Response.json(out);
+    }
     if (what === "scan") {
       return Response.json(await scanIndex(serviceClient(), { file: u.searchParams.get("file") ?? undefined, country: u.searchParams.get("c") ?? undefined, since: u.searchParams.get("since") ?? undefined, peek: Number(u.searchParams.get("peek") ?? 0) || undefined, all: u.searchParams.get("all") === "1", prune: u.searchParams.get("prune") === "1" }));
     }
