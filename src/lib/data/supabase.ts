@@ -12,6 +12,19 @@ function client() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+/** Supabase gir maks 1000 rader per kall: hent side for side. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function allRows(q: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>, max = 20000) {
+  const out: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await q(from, from + 999);
+    if (error) return { data: null, error };
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 const kr = (ore: number | null | undefined) => (ore == null ? 0 : Math.round(ore / 100));
 
 export async function supabaseCatalog(): Promise<Catalog> {
@@ -19,7 +32,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
   const today = new Date().toISOString().slice(0, 10);
   const [cats, prods, games, arts, polls, quizzes] = await Promise.all([
     db.from("categories").select("*").order("sort"),
-    db.from("product_list").select(PRODUCT_COLS).eq("active", true).order("created_at", { ascending: false }).limit(5000),
+    allRows((from, to) => db.from("product_list").select(PRODUCT_COLS).eq("active", true).order("created_at", { ascending: false }).order("id").range(from, to)),
     db.from("games").select("*").order("release_date", { ascending: false }).limit(2000),
     db.from("articles").select("*").eq("status", "published").lte("publish_at", new Date().toISOString()).order("publish_at", { ascending: false }).limit(200),
     db.from("poll_results").select("*").eq("active", true),
@@ -39,7 +52,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
   }));
   // Laveste pris per spill fra spillbutikkene (tabellen finnes etter migrering 0005; mangler den, hoppes det over).
   try {
-    const { data: go } = await db.from("game_offers").select("game_id,price_ore,currency,edition").not("game_id", "is", null).limit(20000);
+    const { data: go } = await allRows((f, t) => db.from("game_offers").select("game_id,price_ore,currency,edition").not("game_id", "is", null).order("merchant_id").order("external_id").range(f, t));
     const best = new Map<string, { price: number; currency: string; edition: boolean }>();
     for (const o of go ?? []) {
       const cur = best.get(o.game_id);

@@ -33,6 +33,11 @@ export async function GET() {
           avstemninger: c.live.polls ? c.polls.length : 0,
         },
       };
+      // Migrering 0005: spilltilbud finnes, og feed-adresser (med API-nøkler) er skjult for offentligheten.
+      const { createClient } = await import("@supabase/supabase-js");
+      const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+      const [go, feed] = await Promise.all([anon.from("game_offers").select("*", { count: "exact", head: true }), anon.from("merchants").select("feed_url").limit(1)]);
+      database.spillbutikker = { tabellFinnes: !go.error, spilltilbud: go.count ?? 0, feedAdresserSkjult: !!feed.error };
     } catch (e) {
       database = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
