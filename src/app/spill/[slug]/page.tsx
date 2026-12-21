@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { fmtRelease, kr, money } from "@/lib/calc";
+import { approxKr, fmtRelease, kr, money } from "@/lib/calc";
 import { getCatalog, getGameOffers } from "@/lib/data";
 import { MerchantButton } from "@/components/tools";
 import { Crumbs } from "@/components/blocks";
@@ -44,7 +44,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             <tr><th>Sjangre</th><td>{g.genres.join(", ")}</td></tr><tr><th>Flerspiller</th><td>{g.mp ? "Ja" : "Nei"}</td></tr><tr><th>Gratis å spille</th><td>{g.f2p ? "Ja" : "Nei"}</td></tr>
             <tr><th>Aldersgrense</th><td>{g.pegi ? "PEGI " + g.pegi : "Ikke registrert ennå"}</td></tr>
             {g.release && <tr><th>Utgivelsesdato</th><td>{fmtRelease(g.release)}</td></tr>}
-            {g.f2p ? <tr><th>Pris</th><td>Gratis</td></tr> : g.from ? <tr><th>Pris</th><td>fra {money(g.from.price, g.from.currency)}</td></tr> : g.price != null ? <tr><th>Pris</th><td>{kr(g.price)} {!c.live.games && <Demo />}</td></tr> : null}
+            {g.f2p ? <tr><th>Pris</th><td>Gratis</td></tr> : g.from ? <tr><th>Pris</th><td>fra {approxKr(g.from.price, g.from.approx)}</td></tr> : g.price != null ? <tr><th>Pris</th><td>{kr(g.price)} {!c.live.games && <Demo />}</td></tr> : null}
           </tbody></table>
         </div>
       </section>
@@ -53,9 +53,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           <div className="ph"><h2>Kjøp {g.name}</h2><span className="sm mute">Digitale koder</span></div>
           <div className="scroll"><table className="spec merch">
             <thead><tr><th>Butikk</th><th>Utgave</th><th>Plattform</th><th>Pris</th><th /></tr></thead>
-            <tbody>{offers.map((o, i) => <tr key={o.url}><td><b>{o.merchant}</b></td><td className="sm">{o.title}</td><td className="sm">{o.platform ?? "–"}</td><td><b>{money(o.price, o.currency)}</b></td><td><MerchantButton url={o.url} primary={i === 0} /></td></tr>)}</tbody>
+            <tbody>{offers.map((o, i) => <tr key={o.url}><td><b>{o.merchant}</b></td><td className="sm">{o.title}</td><td className="sm">{o.platform ?? "–"}</td><td><b>{approxKr(o.price, o.origCurrency !== "NOK")}</b>{o.origCurrency !== "NOK" && <><br /><span className="sm mute">{money(o.origPrice, o.origCurrency)}</span></>}</td><td><MerchantButton url={o.url} primary={i === 0} /></td></tr>)}</tbody>
           </table></div>
-          <p className="sm mute" style={{ margin: "8px 0 0" }}>Annonselenker: Noxygamer kan få provisjon ved kjøp. Priser i butikkens valuta, sist oppdatert {new Date(offers[0].updatedAt).toLocaleDateString("nb-NO")}. Sjekk plattform og region før du kjøper.</p>
+          <p className="sm mute" style={{ margin: "8px 0 0" }}>Annonselenker: Noxygamer kan få provisjon ved kjøp. {offers.some((o) => o.origCurrency !== "NOK") ? "Priser i utenlandsk valuta er omregnet til NOK etter dagens kurs fra Norges Bank. Butikken tar betalt i sin valuta, så endelig pris kan avvike litt. " : ""}Sist oppdatert {new Date(offers[0].updatedAt).toLocaleDateString("nb-NO")}. Sjekk plattform og region før du kjøper.</p>
         </section>
       )}
       <section className="pdgrid">

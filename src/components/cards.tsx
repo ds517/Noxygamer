@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { CATICON } from "@/lib/art";
-import { chg, fmtRelease, kr, money, pkr } from "@/lib/calc";
+import { approxKr, chg, fmtRelease, kr, pkr } from "@/lib/calc";
 import type { Article, Game, Product } from "@/lib/types";
 import { useStore } from "@/components/store";
 import { Cover, Ico, ProductImage } from "@/components/svg";
@@ -98,7 +98,7 @@ export function GameCard({ g }: { g: Game }) {
         <div className="sm mute">{g.year} · {g.genres.slice(0, 2).join(", ")}</div>
         <div className="plats">{g.plat.map((x) => <span key={x}>{x}</span>)}</div>
         <div className="row">
-          {g.release && g.release > new Date().toISOString().slice(0, 10) ? <span className="tag or">Kommer {fmtRelease(g.release)}</span> : g.f2p ? <span className="tag blue">Gratis å spille</span> : g.from ? <b className="sm">fra {money(g.from.price, g.from.currency)}</b> : g.price != null ? <b>{kr(g.price)}</b> : null}
+          {g.release && g.release > new Date().toISOString().slice(0, 10) ? <span className="tag or">Kommer {fmtRelease(g.release)}</span> : g.f2p ? <span className="tag blue">Gratis å spille</span> : g.from ? <b className="sm">fra {approxKr(g.from.price, g.from.approx)}</b> : g.price != null ? <b>{kr(g.price)}</b> : null}
         </div>
       </div>
     </article>

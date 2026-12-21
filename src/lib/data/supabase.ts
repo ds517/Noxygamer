@@ -1,4 +1,5 @@
 import "server-only";
+import { nokRates, toNok } from "@/lib/fx";
 import { createClient } from "@supabase/supabase-js";
 import { demoCatalog } from "@/lib/data/demo";
 import type { Article, Catalog, Category, Game, PricePoint, Product, Quiz } from "@/lib/types";
@@ -53,13 +54,15 @@ export async function supabaseCatalog(): Promise<Catalog> {
   // Laveste pris per spill fra spillbutikkene (tabellen finnes etter migrering 0005; mangler den, hoppes det over).
   try {
     const { data: go } = await allRows((f, t) => db.from("game_offers").select("game_id,price_ore,currency,edition").not("game_id", "is", null).order("merchant_id").order("external_id").range(f, t));
-    const best = new Map<string, { price: number; currency: string; edition: boolean }>();
+    const rates = await nokRates();
+    const best = new Map<string, { price: number; currency: string; edition: boolean; approx: boolean }>();
     for (const o of go ?? []) {
       const cur = best.get(o.game_id);
-      const cand = { price: o.price_ore / 100, currency: o.currency, edition: o.edition };
+      const oc = (o.currency || "NOK").toUpperCase();
+      const cand = { price: toNok(o.price_ore / 100, oc, rates), currency: "NOK", edition: o.edition, approx: oc !== "NOK" };
       if (!cur || (cur.edition && !cand.edition) || (cur.edition === cand.edition && cand.price < cur.price)) best.set(o.game_id, cand);
     }
-    for (const g of allGames) { const b = best.get(g.id); if (b) g.from = { price: b.price, currency: b.currency }; }
+    for (const g of allGames) { const b = best.get(g.id); if (b) g.from = { price: b.price, currency: b.currency, approx: b.approx }; }
   } catch {}
   const articles: Article[] = (arts.data ?? []).map((a: any) => ({
     id: a.id, slug: a.slug, cat: a.category, title: a.title, lead: a.lead, min: a.reading_min, date: String(a.publish_at).slice(0, 10), hue: a.hue ?? "navy",
@@ -131,5 +134,9 @@ export async function supabaseProductBySlug(slug: string): Promise<Product | nul
 export async function supabaseGameOffers(gameId: string) {
   const { data, error } = await client().from("game_offers").select("title,platform,edition,price_ore,currency,url,updated_at,merchants(name)").eq("game_id", gameId).order("edition").order("price_ore").limit(20);
   if (error) return [];
-  return (data ?? []).map((o: any) => ({ title: o.title as string, platform: o.platform as string | null, edition: !!o.edition, price: o.price_ore / 100, currency: o.currency as string, url: o.url as string, updatedAt: o.updated_at as string, merchant: o.merchants?.name ?? "Butikk" }));
+  const rates = await nokRates();
+  return (data ?? []).map((o: any) => {
+    const oc = String(o.currency || "NOK").toUpperCase();
+    return { title: o.title as string, platform: o.platform as string | null, edition: !!o.edition, price: toNok(o.price_ore / 100, oc, rates), currency: "NOK", origPrice: o.price_ore / 100, origCurrency: oc, url: o.url as string, updatedAt: o.updated_at as string, merchant: o.merchants?.name ?? "Butikk" };
+  }).sort((a, b) => Number(a.edition) - Number(b.edition) || a.price - b.price);
 }

@@ -5,6 +5,8 @@ export const nf = new Intl.NumberFormat("nb-NO");
 export const kr = (v: number) => (v === 0 ? "Gratis" : nf.format(Math.round(v)) + " kr");
 /** Pris i butikkens valuta: «459 kr» eller «459 SEK». */
 export const money = (v: number, cur = "NOK") => (cur === "NOK" ? nf.format(Math.round(v)) + " kr" : `${nf.format(Math.round(v))} ${cur}`);
+/** Omregnet pris: «ca. 429 kr». */
+export const approxKr = (v: number, approx?: boolean) => (approx ? "ca. " : "") + nf.format(Math.round(v)) + " kr";
 /** Produktpris: 0 betyr at ingen butikk har pris ennå. */
 export const pkr = (v: number) => (v > 0 ? nf.format(Math.round(v)) + " kr" : "Pris kommer snart");
 export const MON = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
