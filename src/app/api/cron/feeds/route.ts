@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { serviceClient, syncFeeds } from "@/lib/sync/run";
 import { processQueue, scanIndex } from "@/lib/sync/icecat-queue";
+import { ensureWeeklyPoll } from "@/lib/polls";
 
 export const maxDuration = 300;
 
@@ -15,6 +16,11 @@ export async function GET(req: Request) {
     out.feeds = await syncFeeds();
   } catch (e) {
     out.feeds = { error: e instanceof Error ? e.message : String(e) };
+  }
+  try {
+    out.poll = await ensureWeeklyPoll(serviceClient());
+  } catch (e) {
+    out.poll = { error: e instanceof Error ? e.message : String(e) };
   }
   if (icecatReady()) {
     const db = serviceClient();

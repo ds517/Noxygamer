@@ -61,6 +61,11 @@ export async function GET(req: Request) {
       }
       return Response.json(out);
     }
+    if (what === "weekly") {
+      const r = await (await import("@/lib/polls")).ensureWeeklyPoll(serviceClient());
+      revalidatePath("/", "layout");
+      return Response.json(r);
+    }
     if (what === "logos") {
       // Produkter med merkelogo som hovedbilde: hent databladet på nytt; uten ekte produktbilde skjules produktet.
       const db = serviceClient();

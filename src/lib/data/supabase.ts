@@ -82,7 +82,7 @@ export async function supabaseCatalog(): Promise<Catalog> {
     upcoming: upcoming.length ? upcoming : fallback.upcoming,
     upcomingSources: upcoming.length ? [["IGDB.com", "https://www.igdb.com"]] : fallback.upcomingSources,
     articles: live.articles ? articles : fallback.articles,
-    polls: (polls.data ?? []).length ? (polls.data ?? []).map((p: any) => ({ id: p.id, cat: p.category, q: p.question, o: p.options, v: p.votes, ends: p.ends_at })) : fallback.polls,
+    polls: (polls.data ?? []).length ? (polls.data ?? []).map((p: any) => ({ id: p.id, cat: p.category, q: p.question, o: p.options, v: p.votes, ends: p.ends_at })).sort((a: { id: string; ends: string }, b: { id: string; ends: string }) => Number(b.id.startsWith("uke-")) - Number(a.id.startsWith("uke-")) || b.ends.localeCompare(a.ends)) : fallback.polls,
     quizzes: quizzes.data?.length ? (quizzes.data.map((q: any) => ({ id: q.id, title: q.title, desc: q.description, kind: q.kind, ...q.definition })) as Quiz[]) : fallback.quizzes,
     builderExtra: fallback.builderExtra,
     setups: fallback.setups,

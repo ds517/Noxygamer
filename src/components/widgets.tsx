@@ -22,38 +22,60 @@ export function UpRow({ u }: { u: Upcoming }) {
   );
 }
 
-export function PollBox({ p, compact, demo }: { p: Poll; compact?: boolean; demo: boolean }) {
-  const { s, update } = useStore();
+export function PollBox({ p, compact, demo, featured }: { p: Poll; compact?: boolean; demo: boolean; featured?: boolean }) {
+  const { s, update, toast } = useStore();
   const my = s.votes[p.id];
-  const v = p.v.map((n, i) => n + (my === i ? 1 : 0));
-  const tot = v.reduce((a, b) => a + b, 0) || 1;
+  const [live, setLive] = useState<number[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Ferske stemmetall fra databasen (siden kan være mellomlagret).
+  useEffect(() => {
+    if (demo) return;
+    fetch(`/api/vote?ids=${encodeURIComponent(p.id)}`).then((r) => r.json()).then((d) => d[p.id] && setLive(d[p.id])).catch(() => {});
+  }, [p.id, demo]);
+  const v = demo ? p.v.map((n, i) => n + (my === i ? 1 : 0)) : live ?? p.v;
+  const total = v.reduce((a, b) => a + b, 0);
+  const tot = total || 1;
   const ended = daysUntil(p.ends) < 0;
-  const vote = (i: number | null) => update((x) => { if (i === null) delete x.votes[p.id]; else x.votes[p.id] = i; return x; });
+  const vote = async (i: number | null) => {
+    if (demo) { update((x) => { if (i === null) delete x.votes[p.id]; else x.votes[p.id] = i; return x; }); return; }
+    setBusy(true);
+    try {
+      const r = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ poll: p.id, option: i }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setLive(d.votes);
+      update((x) => { if (i === null) delete x.votes[p.id]; else x.votes[p.id] = i; return x; });
+      if (i !== null) toast("Takk for stemmen!");
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : "Kunne ikke lagre stemmen. Prøv igjen.");
+    } finally { setBusy(false); }
+  };
+  const lead = Math.max(...v);
   return (
     <>
       <div className="ph">
-        <h2><Ico n="chart" />Avstemning</h2>
-        {compact ? <Link className="more sm" href="/community">Flere <Ico n="arrow" /></Link> : <span className="sm mute">{p.cat}</span>}
+        <h2><Ico n="chart" />{featured ? "Ukens avstemning" : "Avstemning"}</h2>
+        {compact ? <Link className="more sm" href="/community">Flere <Ico n="arrow" /></Link> : <span className="sm mute">{p.cat.replace(/^Ukens avstemning · /, "")}</span>}
       </div>
       <h3 className="pq">{p.q}</h3>
       <div className="popts">
         {p.o.map((o, i) => {
           const pc = Math.round((v[i] / tot) * 100);
           return my == null && !ended ? (
-            <button key={o} className="popt" onClick={() => vote(i)}><span className="rd" />{o}</button>
+            <button key={o} className="popt" onClick={() => vote(i)} disabled={busy}><span className="rd" />{o}</button>
           ) : (
-            <div key={o} className={"pres" + (my === i ? " mine" : "")}>
-              <div className="pl"><span>{o}{my === i ? " ✓" : ""}</span><b>{pc} %</b></div>
+            <div key={o} className={"pres" + (my === i ? " mine" : "") + (total && v[i] === lead ? " lead" : "")}>
+              <div className="pl"><span>{o}{my === i ? " · din stemme" : ""}</span><b>{pc} %</b></div>
               <div className="pb"><i style={{ width: pc + "%" }} /></div>
             </div>
           );
         })}
       </div>
       <div className="sm mute pfoot">
-        <span><Ico n="users" />{nf.format(v.reduce((a, b) => a + b, 0))} stemmer {demo && <Demo />}</span>
-        <span>{ended ? "Avsluttet" : "Stenger " + fdate(p.ends)}</span>
+        <span><Ico n="users" />{nf.format(total)} {total === 1 ? "stemme" : "stemmer"} {demo && <Demo />}</span>
+        <span>{ended ? "Avsluttet" : daysUntil(p.ends) === 0 ? "Stenger i dag" : "Stenger " + fdate(p.ends)}</span>
       </div>
-      {my != null && <button className="sm linkb" onClick={() => vote(null)}>Endre stemme</button>}
+      {my != null && !ended && <button className="sm linkb" onClick={() => vote(null)} disabled={busy}>Endre stemme</button>}
     </>
   );
 }
