@@ -80,6 +80,7 @@ export type Article = {
   image?: string | null; // eget hovedbilde (pressebilde e.l.)
   body: [string, string][];
   sources?: boolean;
+  refs?: [string, string][]; // kilder for saken: [tittel, adresse]
 };
 
 export type Poll = { id: string; cat: string; q: string; o: string[]; v: number[]; ends: string };

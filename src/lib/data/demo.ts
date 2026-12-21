@@ -1,4 +1,5 @@
 import { DEMO } from "@/lib/demo/raw";
+import { ARTICLE_BODIES } from "@/lib/demo/articles";
 import { slugify } from "@/lib/slug";
 import { demoHistory } from "@/lib/calc";
 import type { Article, Catalog, Category, Game, Product } from "@/lib/types";
@@ -22,7 +23,7 @@ export function demoCatalog(): Catalog {
   const GAMES: Record<string, string[]> = {
     a5: ["Fable", "God of War Laufey", "Metro 2039", "Persona 4 Revival", "Tomb Raider: Legacy of Atlantis"],
   };
-  const articles: Article[] = DEMO.articles.map((a: any) => ({ ...a, slug: slugify(a.title), games: GAMES[a.id] ?? [], image: null }));
+  const articles: Article[] = DEMO.articles.map((a: any) => ({ ...a, ...(ARTICLE_BODIES[a.id] ?? {}), slug: slugify(a.title), games: GAMES[a.id] ?? [], image: null }));
   cache = {
     categories,
     products,

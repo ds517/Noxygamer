@@ -684,3 +684,16 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .gdb b{line-height:1.3}
 .gdp{display:flex;gap:8px;align-items:baseline;margin-top:auto}.gdp b{font-size:18px}
 .gdb .btn{justify-content:center}
+
+/* Artikler */
+.article section{scroll-margin-top:90px}
+.article p{line-height:1.75;font-size:17.5px;max-width:70ch}
+.alist{max-width:68ch;padding-left:22px;line-height:1.7;font-size:17px}
+.alist li{margin:4px 0}
+.atip{background:var(--soft);border-left:4px solid var(--red);border-radius:10px;padding:14px 16px;margin:14px 0;max-width:68ch;line-height:1.6}
+.atip b{color:var(--red);margin-right:4px}
+.toc{background:var(--soft);border-radius:14px;padding:16px 20px;margin:18px 0;max-width:68ch}
+.toc ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:28px}
+.toc li{margin:3px 0;break-inside:avoid}.toc a{color:var(--ink)}
+.tldr{background:var(--redsoft);border-radius:16px;padding:4px 20px 12px;margin:16px 0}
+@media(max-width:640px){.toc ol{columns:1}.article p{font-size:17px}}
