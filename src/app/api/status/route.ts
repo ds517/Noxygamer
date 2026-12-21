@@ -37,6 +37,8 @@ export async function GET() {
       const { createClient } = await import("@supabase/supabase-js");
       const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
       const [go, feed] = await Promise.all([anon.from("game_offers").select("*", { count: "exact", head: true }), anon.from("merchants").select("feed_url").limit(1)]);
+      const [gp, gd] = await Promise.all([anon.from("game_offer_prices").select("*", { count: "exact", head: true }), anon.from("game_deals").select("*", { count: "exact", head: true })]);
+      database.spillpriser = { tabellFinnes: !gp.error, maalinger: gp.count ?? 0, tilbudsvisning: !gd.error, tilbud: gd.count ?? 0 };
       database.spillbutikker = { tabellFinnes: !go.error, spilltilbud: go.count ?? 0, feedAdresserSkjult: !!feed.error, kurserTilNok: await (await import("@/lib/fx")).nokRates() };
     } catch (e) {
       database = { ok: false, error: e instanceof Error ? e.message : String(e) };
