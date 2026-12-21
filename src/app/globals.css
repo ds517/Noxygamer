@@ -702,3 +702,5 @@ ul.hl svg{width:18px;height:18px;color:var(--grnk,#15803d);flex:none;margin-top:
 .pc .art:has(img){height:auto;aspect-ratio:4/3;overflow:hidden;padding:12px}
 .pc .art img,.pc .art img.pimg{width:100%;height:100%;max-height:none;max-width:100%;object-fit:contain;display:block;background:transparent}
 @media(max-width:620px){.pc .art:has(img){aspect-ratio:16/10}}
+.kfd>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.kfd>summary::-webkit-details-marker{display:none}.kfd>summary:after{content:"+";font-size:22px;color:var(--mute)}.kfd[open]>summary:after{content:"−"}
+@media(min-width:761px){.kfd>summary{pointer-events:none}.kfd>summary:after{display:none}}

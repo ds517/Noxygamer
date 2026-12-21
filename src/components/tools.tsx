@@ -32,7 +32,8 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
   return (
     <div className="klayout">
       <aside className="panel kf">
-        <h3 style={{ fontSize: 17, marginBottom: 10 }}>Filtrer</h3>
+        <details className="kfd" ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = "1"; if (window.innerWidth <= 760) el.open = false; } }} open>
+        <summary><h3 style={{ fontSize: 17, margin: 0 }}>Filtrer og sorter</h3></summary>
         <label className="field">Søk i {cat.name.toLowerCase()}<input type="search" id="kq" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} autoComplete="off" /></label>
         <div className="field" style={{ marginTop: 14 }}>Merke
           {brands.map((b) => (
@@ -50,6 +51,7 @@ export function CategoryBrowser({ cat, items }: { cat: Category; items: Product[
           </select>
         </label>
         <button className="btn ghost sm2" style={{ marginTop: 14, width: "100%" }} onClick={() => setF({ q: "", brands: [], max: hi, sort: defSort })}>Nullstill filtre</button>
+        </details>
       </aside>
       <div>
         <div className="sm mute" style={{ marginBottom: 10 }}>{list.length} av {items.length} produkter</div>
