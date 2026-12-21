@@ -19,12 +19,19 @@ function showcase(ps: Product[], n: number, skip = 0) {
   for (let i = skip; out.length < n && [...by.values()].some((l) => l[i]); i++) for (const l of by.values()) if (l[i] && out.length < n) out.push(l[i]);
   return out;
 }
+/** Ekte produktbilde (Open Icecat) fra katalogen; pakker og bundles hoppes over. */
+const photo = (c: Catalog, cat: string, re: RegExp) =>
+  c.products.filter((p) => p.image && p.cat === cat && re.test(p.name) && !/bundle|\+|pakke|edition\b.*\+/i.test(p.name)).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0) || b.idx - a.idx)[0];
+type Pic = { src: string; alt: string };
+function Photos({ pics, covers }: { pics: Pic[]; covers?: boolean }) {
+  return <div className={covers ? "hph covers" : "hph"} aria-hidden="true">{pics.map((x) => <figure key={x.src}><img src={x.src} alt="" loading="eager" /></figure>)}</div>;
+}
 const cmpHref = (...ps: (Product | undefined)[]) => (ps.every(Boolean) ? `/sammenlign?p=${ps.map((p) => p!.slug).join(",")}` : "/sammenlign");
 
-function heroBg(a: [string, number], b: [string, number]) {
+function heroBg(a: [string, number], b: [string, number], withArt = true) {
   const bars = Array.from({ length: 26 }, (_, i) => { const h = 60 + ((i * 53) % 140); return `<rect x="${i * 40}" y="${420 - h}" width="34" height="${h}"/>`; }).join("");
   const win = Array.from({ length: 40 }, (_, i) => `<rect x="${(i * 97) % 1000}" y="${300 + ((i * 37) % 100)}" width="4" height="6"/>`).join("");
-  return `<svg class="hbg" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg${a[1]}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1533"/><stop offset=".55" stop-color="#3b1450"/><stop offset="1" stop-color="#e3122d"/></linearGradient><radialGradient id="hr${a[1]}" cx=".75" cy=".55" r=".45"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".7"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient></defs><rect width="1000" height="420" fill="url(#hg${a[1]})"/><rect width="1000" height="420" fill="url(#hr${a[1]})"/><g fill="#0b1533" opacity=".55">${bars}</g><g fill="#ffd27a" opacity=".5">${win}</g></svg><div class="hart">${art(a[0], a[1])}<div class="hart2">${art(b[0], b[1])}</div></div>`;
+  return `<svg class="hbg" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg${a[1]}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1533"/><stop offset=".55" stop-color="#3b1450"/><stop offset="1" stop-color="#e3122d"/></linearGradient><radialGradient id="hr${a[1]}" cx=".75" cy=".55" r=".45"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".7"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient></defs><rect width="1000" height="420" fill="url(#hg${a[1]})"/><rect width="1000" height="420" fill="url(#hr${a[1]})"/>${withArt ? `<g fill="#0b1533" opacity=".55">${bars}</g><g fill="#ffd27a" opacity=".5">${win}</g>` : ""}</svg>${withArt ? `<div class="hart">${art(a[0], a[1])}<div class="hart2">${art(b[0], b[1])}</div></div>` : ""}`;
 }
 
 export default async function Home() {
@@ -41,6 +48,16 @@ export default async function Home() {
     { tag: "TEST", title: "Hvilken konsoll bør du kjøpe? Ta testen på ett minutt", lead: "Fem spørsmål om budsjett, spill og hvor du spiller, og du får et begrunnet svar.", cta: ["Start testen", "/tester/konsoll"], cta2: ["Sammenlign konsoller", "/produkter/konsoller"], meta: ["5 spørsmål", "1 min"], art: [["console", 0], ["pad", 1]] },
   ] as const;
 
+  const pic = (p?: Product): Pic[] => (p?.image ? [{ src: p.image, alt: p.name }] : []);
+  const gpuA = photo(c, "skjermkort", /rtx 5080\b/i), gpuB = photo(c, "skjermkort", /rtx 5070 ?ti\b/i);
+  const ps5p = photo(c, "konsoller", /playstation 5 pro|ps5 pro/i), sw2 = photo(c, "konsoller", /switch 2/i), xbx = photo(c, "konsoller", /xbox series x/i);
+  const pcPic = photo(c, "gaming-pc", /rtx 50|rx 90/i) ?? photo(c, "gaming-pc", /./);
+  const covers: Pic[] = c.upcoming.filter((u) => u.cover && daysUntil(u.date) >= 0).slice(0, 3).map((u) => ({ src: u.cover!, alt: u.name }));
+  const slidePics: { pics: Pic[]; covers?: boolean }[] = [
+    { pics: [...pic(gpuA), ...pic(gpuB)] },
+    { pics: covers.length >= 3 ? covers : [], covers: true },
+    { pics: [...pic(ps5p), ...pic(sw2 ?? xbx)] },
+  ];
   const curated = ["p12", "p52", "p35", "p31", "p13", "p42", "p56", "p18", "p2", "p38", "p48", "p58"].map((id) => c.products.find((p) => p.id === id)).filter(Boolean) as Product[];
   const popular = curated.length >= 8 ? curated : showcase(c.products, 16);
   const fresh = demo ? [] : showcase(c.products.filter((p) => p.image), 6, 3);
@@ -54,7 +71,8 @@ export default async function Home() {
         <HeroCarousel n={slides.length}>
           {slides.map((s, i) => (
             <article className="slide" key={s.tag} aria-label={`${i + 1} av ${slides.length}`}>
-              <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: heroBg([s.art[0][0], s.art[0][1] + i * 10], [s.art[1][0], s.art[1][1]]) }} />
+              <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: heroBg([s.art[0][0], s.art[0][1] + i * 10], [s.art[1][0], s.art[1][1]], slidePics[i].pics.length < 2) }} />
+              {slidePics[i].pics.length >= 2 && <Photos pics={slidePics[i].pics} covers={slidePics[i].covers} />}
               <div className="hx">
                 <span className="tag">{s.tag}</span>
                 {i === 0 ? <h1>{s.title}</h1> : <h2 style={{ fontSize: "clamp(28px,3.6vw,48px)", margin: "14px 0 12px" }}>{s.title}</h2>}
@@ -68,11 +86,11 @@ export default async function Home() {
         <div className="side">
           <Link className="sidec navyc" href={cmpHref(ps5, xsx)}>
             <div><span className="tag">SAMMENLIGNING</span><h3>PlayStation 5 Pro eller Xbox Series X?</h3><span className="sm">Se forskjellene side om side <Ico n="arrow" /></span></div>
-            <div className="sa" dangerouslySetInnerHTML={{ __html: art("console", 0) }} />
+            {ps5p?.image && xbx?.image ? <div className="sa duo" aria-hidden="true"><span className="saph"><img src={ps5p.image} alt="" /></span><span className="saph"><img src={xbx.image} alt="" /></span></div> : <div className="sa" dangerouslySetInnerHTML={{ __html: art("console", 0) }} />}
           </Link>
           <Link className="sidec purc" href="/pc-bygger">
             <div><span className="tag">GUIDE</span><h3>Bygg din egen gaming-PC – steg for steg</h3><span className="sm">Åpne PC-byggeren <Ico n="arrow" /></span></div>
-            <div className="sa" dangerouslySetInnerHTML={{ __html: art("pc", 2) }} />
+            {pcPic?.image ? <div className="sa" aria-hidden="true"><span className="saph"><img src={pcPic.image} alt="" /></span></div> : <div className="sa" dangerouslySetInnerHTML={{ __html: art("pc", 2) }} />}
           </Link>
         </div>
       </section>
