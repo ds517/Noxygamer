@@ -86,7 +86,7 @@ export default async function Home() {
         <div className="side">
           <Link className="sidec navyc" href={cmpHref(ps5, xsx)}>
             <div><span className="tag">SAMMENLIGNING</span><h3>PlayStation 5 Pro eller Xbox Series X?</h3><span className="sm">Se forskjellene side om side <Ico n="arrow" /></span></div>
-            {ps5p?.image && xbx?.image ? <div className="sa duo" aria-hidden="true"><span className="saph"><img src={ps5p.image} alt="" /></span><span className="saph"><img src={xbx.image} alt="" /></span></div> : <div className="sa" dangerouslySetInnerHTML={{ __html: art("console", 0) }} />}
+            {ps5p?.image && (xbx ?? sw2)?.image ? <div className="sa duo" aria-hidden="true"><span className="saph"><img src={ps5p.image} alt="" /></span><span className="saph"><img src={(xbx ?? sw2)!.image!} alt="" /></span></div> : ps5p?.image ? <div className="sa" aria-hidden="true"><span className="saph"><img src={ps5p.image} alt="" /></span></div> : <div className="sa" dangerouslySetInnerHTML={{ __html: art("console", 0) }} />}
           </Link>
           <Link className="sidec purc" href="/pc-bygger">
             <div><span className="tag">GUIDE</span><h3>Bygg din egen gaming-PC – steg for steg</h3><span className="sm">Åpne PC-byggeren <Ico n="arrow" /></span></div>

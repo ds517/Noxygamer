@@ -61,6 +61,22 @@ export async function GET(req: Request) {
       }
       return Response.json(out);
     }
+    if (what === "logos") {
+      // Produkter med merkelogo som hovedbilde: hent databladet på nytt; uten ekte produktbilde skjules produktet.
+      const db = serviceClient();
+      const t0 = Date.now(), budget = Number(u.searchParams.get("ms") ?? 40000);
+      const { data } = await db.from("products").select("id,icecat_id,ean,brand,mpn,category_id,image_source").like("image_url", "%/img/brand/%").neq("image_source", "manual").limit(400);
+      let fixed = 0, hidden = 0, left = (data ?? []).length;
+      for (const r of data ?? []) {
+        if (Date.now() - t0 > budget) break;
+        const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { icecatId: r.icecat_id, ean: r.ean, brand: r.brand, mpn: r.mpn }).catch(() => null);
+        if (sh?.image) { await db.from("products").update({ image_url: sh.image, gallery: sh.gallery }).eq("id", r.id); fixed++; }
+        else { await db.from("products").update({ active: false }).eq("id", r.id); hidden++; }
+        left--;
+      }
+      revalidatePath("/", "layout");
+      return Response.json({ fixed, hidden, left });
+    }
     if (what === "scan") {
       return Response.json(await scanIndex(serviceClient(), { file: u.searchParams.get("file") ?? undefined, country: u.searchParams.get("c") ?? undefined, since: u.searchParams.get("since") ?? undefined, peek: Number(u.searchParams.get("peek") ?? 0) || undefined, all: u.searchParams.get("all") === "1", prune: u.searchParams.get("prune") === "1" }));
     }

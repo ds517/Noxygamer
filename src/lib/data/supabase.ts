@@ -115,13 +115,13 @@ export async function supabaseProductExtra(id: string) {
       if (r.ok) sheet = await r.json();
     } catch {}
   }
-  return { gallery: (data.gallery ?? []) as string[], summary: data.summary as string | null, source: data.image_source as string | null, ean: data.ean as string | null, mpn: data.mpn as string | null, ...sheet };
+  return { gallery: ((data.gallery ?? []) as string[]).filter((g) => !/\/img\/brand\//i.test(g)), summary: data.summary as string | null, source: data.image_source as string | null, ean: data.ean as string | null, mpn: data.mpn as string | null, ...sheet };
 }
 
 const PRODUCT_COLS = "id,slug,name,brand,category_id,image_url,image_source,specs,pros,cons,min_price_ore,prev_price_ore";
 function toProduct(p: any): Product {
   return {
-    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url, imageSource: p.image_source ?? null,
+    id: p.id, slug: p.slug, name: p.name, brand: p.brand, cat: p.category_id, price: kr(p.min_price_ore), image: p.image_url && !/\/img\/brand\//i.test(p.image_url) ? p.image_url : null, imageSource: p.image_source ?? null,
     s: Object.fromEntries(Object.entries(p.specs ?? {}).filter(([k]) => !k.startsWith("_"))) as Product["s"], sub: (p.specs?._sub as string | undefined) ?? undefined,
     pros: p.pros ?? [], cons: p.cons ?? [], demo: false, prev: p.prev_price_ore ? kr(p.prev_price_ore) : null, idx: 0,
   };

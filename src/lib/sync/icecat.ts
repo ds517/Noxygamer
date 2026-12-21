@@ -133,12 +133,14 @@ export async function fetchSheet(shop: string, q: { ean?: string | null; brand?:
     const gi = d?.GeneralInfo;
     if (!gi) continue;
     const brand = cleanBrand(String(gi.BrandInfo?.BrandName || gi.Brand || "").trim());
-    const pick = (x: any) => x?.Pic500x500 || x?.HighPic || x?.Pic || null;
+    // Merkelogoer (img/brand/ eller Type BrandLogo) er ikke produktbilder og skal aldri vises som det.
+    const isLogo = (u: unknown) => typeof u === "string" && /\/img\/brand\//i.test(u);
+    const pick = (x: any) => [x?.Pic500x500, x?.HighPic, x?.Pic].find((u) => u && !isLogo(u)) || null;
     const gallery = ((d.Gallery ?? []) as any[])
-      .filter((g) => g.IsPrivate !== "1" && (g.Type ?? "ProductImage") === "ProductImage")
+      .filter((g) => g.IsPrivate !== "1" && /^ProductImage/i.test(g.Type ?? "ProductImage"))
       .sort((a, b) => +a.No - +b.No)
       .map((g) => g.Pic500x500 || g.Pic)
-      .filter(Boolean)
+      .filter((u) => u && !isLogo(u))
       .slice(0, 10) as string[];
     const features: Sheet["features"] = [];
     const featureIds: Record<string, string> = {};
