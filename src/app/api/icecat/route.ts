@@ -70,8 +70,9 @@ export async function GET(req: Request) {
       for (const r of data ?? []) {
         if (Date.now() - t0 > budget) break;
         const sh = await fetchSheet(process.env.ICECAT_SHOPNAME!, { icecatId: r.icecat_id, ean: r.ean, brand: r.brand, mpn: r.mpn }).catch(() => null);
-        if (sh?.image) { await db.from("products").update({ image_url: sh.image, gallery: sh.gallery }).eq("id", r.id); fixed++; }
+        if (sh?.image) { await db.from("products").update({ image_url: sh.image, gallery: sh.gallery, active: true }).eq("id", r.id); fixed++; }
         else { await db.from("products").update({ active: false }).eq("id", r.id); hidden++; }
+        await new Promise((ok) => setTimeout(ok, 0));
         left--;
       }
       revalidatePath("/", "layout");

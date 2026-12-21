@@ -119,7 +119,14 @@ function productName(gi: any, brand: string): string {
 
 /** Henter norsk datablad når det finnes, ellers engelsk (mange produkter har ikke norsk utgave ennå). */
 export async function fetchSheet(shop: string, q: { ean?: string | null; brand?: string | null; mpn?: string | null; icecatId?: number | null }, lang?: string): Promise<Sheet | null> {
-  if (!lang) return (await fetchSheet(shop, q, "NO")) ?? (await fetchSheet(shop, q, "EN"));
+  if (!lang) {
+    const no = await fetchSheet(shop, q, "NO");
+    if (no?.image) return no;
+    // Det norske databladet mangler ofte bilder; da brukes det engelske (eller bare bildene derfra).
+    const en = await fetchSheet(shop, q, "EN");
+    if (no && en?.image) return { ...no, image: en.image, gallery: en.gallery };
+    return en ?? no;
+  }
   const base = `https://live.icecat.biz/api?lang=${lang}&shopname=${encodeURIComponent(shop)}&content=GeneralInfo,Image,Gallery,FeatureGroups`;
   const urls: string[] = [];
   if (q.icecatId) urls.push(`${base}&icecat_id=${q.icecatId}`);
