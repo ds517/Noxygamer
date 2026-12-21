@@ -125,7 +125,7 @@ function Result({ f, ans, products, games, catNames, redo }: { f: NonNullable<Re
   const pr = f.profiles[top];
   const why = r.why(top);
   const ps = pickProducts(f, top, r.tags, products);
-  const alt = second && r.sc[second] > 0 ? pickProducts(f, second, r.tags, products, 2) : [];
+  const alt = second && r.sc[second] > 0 ? pickProducts(f, second, r.tags, products, 6).filter((p) => !ps.some((x) => x.id === p.id)).slice(0, 2) : [];
   const gs = pr.genres ? pickGames(pr.genres, r.tags, games) : [];
   const fit = (k: string) => Math.round((r.sc[k] / r.max) * 100);
   const sameCat = ps.length > 1 && ps.every((p) => p.cat === ps[0].cat);
@@ -133,7 +133,7 @@ function Result({ f, ans, products, games, catNames, redo }: { f: NonNullable<Re
   return (
     <div className="fres">
       <div className="frhead">
-        <div className="fscore" style={{ ["--p" as string]: fit(top) }}><b>{fit(top)}%</b><span>match</span></div>
+        <div className="fscore win" style={{ ["--p" as string]: 100 }}><Ico n="trophy" /><span>Beste match</span></div>
         <div>
           <span className="fbadge">Ditt resultat</span>
           <h1>{pr.title}</h1>
@@ -144,7 +144,7 @@ function Result({ f, ans, products, games, catNames, redo }: { f: NonNullable<Re
 
       <div className="fbars">
         {r.order.filter((k) => r.sc[k] > 0).slice(0, 4).map((k) => (
-          <div key={k} className={k === top ? "on" : ""}><span>{f.profiles[k].title}</span><i><em style={{ width: fit(k) + "%" }} /></i><b>{fit(k)}%</b></div>
+          <div key={k} className={k === top ? "on" : ""}><span>{f.profiles[k].title}</span><i><em style={{ width: fit(k) + "%" }} /></i><b>{k === top ? "Best" : ""}</b></div>
         ))}
       </div>
 

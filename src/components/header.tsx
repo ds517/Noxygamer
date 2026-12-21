@@ -259,10 +259,10 @@ export function Header({ idx: base, ga }: { idx: SearchIndex; ga: string }) {
 function Tray({ idx, path }: { idx: SearchIndex; path: string }) {
   const { s, update } = useStore();
   const items = s.cmp.ids.map((id) => idx.products.find((p) => p.id === id)).filter(Boolean);
-  if (!items.length || path.startsWith("/sammenlign")) return null;
+  if (!items.length || path.startsWith("/sammenlign") || path.startsWith("/tester/")) return null;
   return (
     <div id="tray" className="open">
-      <div className="tt">{items.map((p) => <span key={p!.id} title={p!.name} dangerouslySetInnerHTML={{ __html: art(CATICON[p!.cat], p!.id) }} />)}</div>
+      <div className="tt">{items.map((p) => (p!.image ? <span key={p!.id} title={p!.name} className="tph"><img src={p!.image} alt="" /></span> : <span key={p!.id} title={p!.name} dangerouslySetInnerHTML={{ __html: art(CATICON[p!.cat], p!.id) }} />))}</div>
       <div className="sm"><b>{items.length} av 4 valgt</b><br /><span className="mute">{idx.cats.find((c) => c.id === s.cmp.cat)?.name}</span></div>
       <Link className="btn" href="/sammenlign" style={{ marginLeft: "auto" }}>Sammenlign</Link>
       <button className="ib" style={{ color: "var(--ink)" }} onClick={() => update((x) => { x.cmp = { cat: null, ids: [] }; return x; })} aria-label="Tøm sammenligning">×</button>
